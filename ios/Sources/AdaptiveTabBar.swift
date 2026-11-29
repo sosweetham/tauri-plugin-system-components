@@ -36,6 +36,8 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
     private weak var scrollView: UIScrollView?
     var onSelect: ((String) -> Void)?
     var onClick: ((String) -> Void)?
+    /// A navigation button's menu item was chosen: (button id, item id).
+    var onMenuSelect: ((String, String) -> Void)?
     var onLayout: (([String: Double]) -> Void)?
 
     override func loadView() {
@@ -139,7 +141,34 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
         }
         if item.image != nil { item.title = nil }
         if let tint = props.tint { item.tintColor = ColorUtil.from(hex: tint) }
+        if let menu = props.menu { setMenu(menu, on: item, buttonId: id) }
         return true
+    }
+
+    // With a menu and no primary action, a tap opens the system menu (a Liquid
+    // Glass popover from the button on iOS 26). An empty menu restores `click`.
+    private func setMenu(_ entries: [MenuItemArgs], on item: UIBarButtonItem, buttonId: String) {
+        guard !entries.isEmpty else {
+            item.menu = nil
+            item.primaryAction = UIAction { [weak self] _ in self?.onClick?(buttonId) }
+            return
+        }
+        let actions = entries.map { entry -> UIAction in
+            let action = UIAction(
+                title: entry.title,
+                image: entry.sfSymbol.flatMap(UIImage.init(systemName:)),
+                attributes: entry.destructive == true ? .destructive : []
+            ) { [weak self] _ in self?.onMenuSelect?(buttonId, entry.id) }
+            if #available(iOS 15.0, *), let subtitle = entry.subtitle { action.subtitle = subtitle }
+            return action
+        }
+        // Destructive actions go in their own section at the bottom, as system menus do.
+        let regular = actions.filter { !$0.attributes.contains(.destructive) }
+        let destructive = actions.filter { $0.attributes.contains(.destructive) }
+        var children: [UIMenuElement] = [UIMenu(title: "", options: .displayInline, children: regular)]
+        if !destructive.isEmpty { children.append(UIMenu(title: "", options: .displayInline, children: destructive)) }
+        item.primaryAction = nil
+        item.menu = UIMenu(title: "", children: children)
     }
 
     func removeButton(id: String) {

@@ -42,6 +42,22 @@ class ComponentPropsArgs: Decodable {
     /// width, `"centered"` hugs them in the middle, `"automatic"` (default) lets
     /// the system decide. Maps to `UITabBar.ItemPositioning`.
     let itemPositioning: String?
+
+    /// Navigation-bar buttons: a native menu shown when the button is tapped.
+    /// Choices arrive as a `select` component event whose `detail` is the
+    /// item id. An empty list removes the menu, so taps `click` again.
+    let menu: [MenuItemArgs]?
+}
+
+/// One action in a navigation-bar button's menu.
+class MenuItemArgs: Decodable {
+    let id: String
+    let title: String
+    let sfSymbol: String?
+    /// Secondary line under the title.
+    let subtitle: String?
+    /// Red, destructive styling (e.g. delete).
+    let destructive: Bool?
 }
 
 class CreateComponentArgs: Decodable {

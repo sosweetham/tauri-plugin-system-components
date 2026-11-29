@@ -438,6 +438,9 @@ class SystemComponentsPlugin: Plugin {
         let controller = AdaptiveTabBarController()
         controller.onSelect = { [weak self] id in self?.trigger("tabSelected", data: ["id": id]) }
         controller.onClick = { [weak self] id in self?.trigger("componentEvent", data: ["id": id, "event": "click"]) }
+        controller.onMenuSelect = { [weak self] id, item in
+            self?.trigger("componentEvent", data: ["id": id, "event": "select", "detail": item])
+        }
         controller.onLayout = { [weak self] insets in
             var data: JSObject = [:]
             for (edge, value) in insets { data[edge] = value }
@@ -496,7 +499,8 @@ class SystemComponentsPlugin: Plugin {
     }
 }
 
+// Public, or newer Swift (Xcode 27) keeps the symbol local and the app fails to link.
 @_cdecl("init_plugin_system_components")
-func initPlugin() -> Plugin {
+public func initPlugin() -> Plugin {
     return SystemComponentsPlugin()
 }

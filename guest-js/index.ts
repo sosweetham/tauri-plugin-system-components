@@ -149,6 +149,27 @@ export interface ComponentProps {
    * middle, `automatic` (default) lets the system decide.
    */
   itemPositioning?: 'fill' | 'centered' | 'automatic';
+
+  // ── navigation-bar `button` ─────────────────────────────────────────────
+  /**
+   * iOS adaptive layout: a native menu (a Liquid Glass popover on iOS 26)
+   * opened by tapping the button. Choices arrive as a `select` component
+   * event whose `detail` is the item id. An empty list removes the menu, so
+   * taps report `click` again.
+   */
+  menu?: MenuItem[];
+}
+
+/** One action in a navigation-bar button's menu. */
+export interface MenuItem {
+  /** Reported as the `select` event's `detail`. */
+  id: string;
+  title: string;
+  sfSymbol?: string;
+  /** Secondary line under the title. */
+  subtitle?: string;
+  /** Red, destructive styling; grouped in its own section at the bottom. */
+  destructive?: boolean;
 }
 
 export interface CreateComponentOptions {
@@ -185,7 +206,7 @@ export interface ComponentEvent {
   on?: boolean;
   /** Slider value, on `change` events from sliders. */
   value?: number;
-  /** The chosen tab id, on `select` events from a `tabBar`. */
+  /** The chosen tab id (`tabBar`) or menu item id (navigation button) on `select` events. */
   detail?: string;
 }
 
