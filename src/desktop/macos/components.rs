@@ -74,7 +74,9 @@ pub fn create<R: Runtime>(
             // Composed nav (container / tab bar as components) isn't wired on
             // macOS yet — the sidebar pass adds it. Skip cleanly so the existing
             // configureTabBar path keeps owning the macOS nav for now.
-            ComponentKind::Container | ComponentKind::TabBar | ComponentKind::Segmented => return Ok(()),
+            ComponentKind::Container | ComponentKind::TabBar | ComponentKind::Segmented => {
+                return Ok(())
+            }
             ComponentKind::Switch => {
                 let control = NSSwitch::new(mtm);
                 unsafe {
