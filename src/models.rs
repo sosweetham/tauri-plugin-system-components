@@ -295,7 +295,7 @@ pub struct MenuItem {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sf_symbol: Option<String>,
-    /// Secondary line under the title.
+    /// Secondary line under the title (iOS 16+; ignored below).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subtitle: Option<String>,
     /// Red, destructive styling (e.g. delete).
@@ -306,7 +306,8 @@ pub struct MenuItem {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateComponentOptions {
-    /// Place a button in the adaptive iOS navigation bar.
+    /// Place a button in the adaptive iOS navigation bar. Top-level components
+    /// only: iOS rejects it on `children`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation: Option<NavigationPlacement>,
     /// Stable identifier, reported back in component events.
@@ -362,13 +363,15 @@ pub struct RemoveComponentOptions {
 #[serde(rename_all = "camelCase")]
 pub struct ComponentEventPayload {
     pub id: String,
-    /// `click` (button), `change` (switch/slider), or `select` (tab bar).
+    /// `click` (button), `change` (switch/slider), or `select` (tab bar,
+    /// navigation-button menu).
     pub event: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
-    /// String payload — the chosen tab id for a `tabBar` `select` event.
+    /// String payload on `select` events: the chosen tab id (`tabBar`) or menu
+    /// item id (navigation button).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
