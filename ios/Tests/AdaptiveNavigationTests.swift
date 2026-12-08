@@ -61,4 +61,42 @@ final class AdaptiveNavigationTests: XCTestCase {
         }
     }
 
+    @MainActor func testHiddenChromeReportsZeroInsets() throws {
+        // Safe areas (and so the tab bar inset) are only computed inside a window.
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let host = UIViewController()
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let controller = AdaptiveTabBarController()
+        controller.mount(on: host)
+        controller.apply(try JSONDecoder().decode(ConfigureTabBarArgs.self, from: Data("""
+        {"layout":"adaptive","items":[{"id":"library","title":"Library","sfSymbol":"books.vertical"}]}
+        """.utf8)), webView: nil)
+        var reported: [[String: Double]] = []
+        controller.onLayout = { reported.append($0) }
+        let zero: [String: Double] = ["top": 0, "left": 0, "bottom": 0, "right": 0]
+
+        controller.setChromeHidden(true, animated: false)
+        XCTAssertTrue(controller.view.isHidden)
+        XCTAssertEqual(reported.last, zero)
+        XCTAssertEqual(controller.bottomInset, 0)
+
+        controller.setChromeHidden(false, animated: false)
+        XCTAssertFalse(controller.view.isHidden)
+        XCTAssertEqual(controller.view.alpha, 1)
+        XCTAssertGreaterThan(controller.bottomInset, 0)
+    }
+
+    @MainActor func testReconfigureFallsBackToFirstTabWhenSelectionIsGone() throws {
+        let controller = AdaptiveTabBarController()
+        controller.apply(try JSONDecoder().decode(ConfigureTabBarArgs.self, from: Data("""
+        {"layout":"adaptive","items":[{"id":"a","title":"A"},{"id":"b","title":"B"},{"id":"c","title":"C"}],"selectedId":"c"}
+        """.utf8)), webView: nil)
+        XCTAssertEqual(controller.tabs.selectedIndex, 2)
+        controller.apply(try JSONDecoder().decode(ConfigureTabBarArgs.self, from: Data("""
+        {"layout":"adaptive","items":[{"id":"x","title":"X"},{"id":"y","title":"Y"}]}
+        """.utf8)), webView: nil)
+        XCTAssertEqual(controller.tabs.selectedIndex, 0)
+    }
 }

@@ -219,6 +219,10 @@ class SystemComponentsPlugin: Plugin {
                 invoke.reject("host view controller unavailable")
                 return
             }
+            if Self.hasNestedNavigation(args.children) {
+                invoke.reject("navigation placement is only supported on top-level components, not children")
+                return
+            }
             if let placement = args.navigation {
                 guard args.kind == "button", ["leading", "trailing"].contains(placement), let adaptive = self.adaptive else {
                     invoke.reject("navigation placement requires a button and adaptive tab layout")
@@ -411,7 +415,7 @@ class SystemComponentsPlugin: Plugin {
     private func setHidden(_ hidden: Bool, _ invoke: Invoke) {
         DispatchQueue.main.async { [weak self] in
             if let adaptive = self?.adaptive {
-                adaptive.view.isHidden = hidden
+                adaptive.setChromeHidden(hidden)
                 invoke.resolve()
                 return
             }
@@ -426,6 +430,13 @@ class SystemComponentsPlugin: Plugin {
             }
             invoke.resolve()
         }
+    }
+
+    /// Whether any descendant asks for a navigation-bar placement. Only top-level
+    /// buttons can go in the navigation bar; a container child would silently
+    /// stay in the container otherwise.
+    private static func hasNestedNavigation(_ children: [CreateComponentArgs]?) -> Bool {
+        (children ?? []).contains { $0.navigation != nil || hasNestedNavigation($0.children) }
     }
 
     private func unmount(_ controller: UIViewController) {

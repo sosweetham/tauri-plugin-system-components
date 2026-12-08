@@ -54,7 +54,7 @@ class MenuItemArgs: Decodable {
     let id: String
     let title: String
     let sfSymbol: String?
-    /// Secondary line under the title.
+    /// Secondary line under the title (iOS 16+; ignored below).
     let subtitle: String?
     /// Red, destructive styling (e.g. delete).
     let destructive: Bool?

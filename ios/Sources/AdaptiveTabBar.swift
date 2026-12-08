@@ -33,6 +33,8 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
     private var buttons: [String: (placement: String, item: UIBarButtonItem)] = [:]
     private var buttonOrder: [String] = []
     private var lastInsets: [String: Double] = [:]
+    /// Set by `setChromeHidden`; the view itself stays visible while fading out.
+    private(set) var chromeHidden = false
     private weak var scrollView: UIScrollView?
     var onSelect: ((String) -> Void)?
     var onClick: ((String) -> Void)?
@@ -101,7 +103,8 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
         }
         tabs.customizableViewControllers = []
         tabs.view.tintColor = args.tint.flatMap(ColorUtil.from(hex:))
-        _ = select(id: args.selectedId ?? oldSelection ?? ids[0])
+        // Fall back to the first tab when the requested or previous id is gone.
+        if !select(id: args.selectedId ?? oldSelection ?? ids[0]) { select(id: ids[0]) }
         refreshButtons()
         view.setNeedsLayout()
     }
@@ -159,7 +162,7 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
                 image: entry.sfSymbol.flatMap(UIImage.init(systemName:)),
                 attributes: entry.destructive == true ? .destructive : []
             ) { [weak self] _ in self?.onMenuSelect?(buttonId, entry.id) }
-            if #available(iOS 15.0, *), let subtitle = entry.subtitle { action.subtitle = subtitle }
+            if #available(iOS 16.0, *), let subtitle = entry.subtitle { action.subtitle = subtitle }
             return action
         }
         // Destructive actions go in their own section at the bottom, as system menus do.
@@ -195,23 +198,55 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
     }
 
     private func publishInsets() {
-        guard !view.isHidden,
-              let nav = tabs.selectedViewController as? UINavigationController,
-              nav.isViewLoaded else { return }
-        // The navigation controller's own safe area: it counts the tab bar or rail, but
-        // not the navigation bar, whose buttons float over the page.
-        let frame = nav.view.convert(nav.view.safeAreaLayoutGuide.layoutFrame, to: view)
-        let insets = [
-            "top": max(0, frame.minY), "left": max(0, frame.minX),
-            "bottom": max(0, view.bounds.maxY - frame.maxY),
-            "right": max(0, view.bounds.maxX - frame.maxX),
-        ].mapValues(Double.init)
+        let insets: [String: Double]
+        if chromeHidden {
+            // Hidden chrome occupies nothing; report it so the page drops its padding.
+            insets = ["top": 0, "left": 0, "bottom": 0, "right": 0]
+        } else {
+            guard let nav = tabs.selectedViewController as? UINavigationController,
+                  nav.isViewLoaded else { return }
+            // The navigation controller's own safe area: it counts the tab bar or rail, but
+            // not the navigation bar, whose buttons float over the page.
+            let frame = nav.view.convert(nav.view.safeAreaLayoutGuide.layoutFrame, to: view)
+            insets = [
+                "top": max(0, frame.minY), "left": max(0, frame.minX),
+                "bottom": max(0, view.bounds.maxY - frame.maxY),
+                "right": max(0, view.bounds.maxX - frame.maxX),
+            ].mapValues(Double.init)
+        }
         guard insets != lastInsets else { return }
         lastInsets = insets
         onLayout?(insets)
     }
 
-    var bottomInset: CGFloat { view.isHidden ? 0 : CGFloat(lastInsets["bottom"] ?? 0) }
+    /// Shows or hides the tabs and navigation buttons together with the overlay
+    /// bar's 0.25 s fade, and publishes the new insets right away.
+    func setChromeHidden(_ hidden: Bool, animated: Bool = true) {
+        guard chromeHidden != hidden else { return }
+        chromeHidden = hidden
+        if !hidden { view.isHidden = false }
+        let fade = { self.view.alpha = hidden ? 0 : 1 }
+        // A show that starts mid-fade must not be undone by the hide's completion.
+        let finish = { (_: Bool) in if self.chromeHidden { self.view.isHidden = true } }
+        if animated {
+            UIView.animate(withDuration: 0.25, animations: fade, completion: hidden ? finish : nil)
+        } else {
+            fade()
+            if hidden { finish(true) }
+        }
+        view.layoutIfNeeded()
+        publishInsets()
+    }
+
+    /// The insets as of now. Lays out first, so a read right after `apply` is not
+    /// stale (layout otherwise runs on the next pass).
+    var currentInsets: [String: Double] {
+        view.layoutIfNeeded()
+        publishInsets()
+        return lastInsets
+    }
+
+    var bottomInset: CGFloat { CGFloat(currentInsets["bottom"] ?? 0) }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         refreshButtons()
