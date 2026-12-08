@@ -39,7 +39,24 @@ pub struct AccessoryItem {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub enum TabBarLayout {
+    Overlay,
+    Adaptive,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NavigationPlacement {
+    Leading,
+    Trailing,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConfigureTabBarOptions {
+    /// Opt into UIKit-managed tab/navigation placement on iOS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<TabBarLayout>,
     pub items: Vec<TabItem>,
     /// Tab to select initially; defaults to the first item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -261,11 +278,37 @@ pub struct ComponentProps {
     pub items: Option<Vec<TabItem>>,
     /// Initially-selected tab id (defaults to the first).
     pub selected_id: Option<String>,
+
+    // ── navigation-bar `button` ──────────────────────────────────────────
+    /// A native menu opened by tapping the button (iOS adaptive layout).
+    /// Choices arrive as a `select` component event whose `detail` is the
+    /// item id; an empty list removes the menu so taps `click` again.
+    pub menu: Option<Vec<MenuItem>>,
+}
+
+/// One action in a navigation-bar button's menu.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MenuItem {
+    /// Reported as the `select` event's `detail`.
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sf_symbol: Option<String>,
+    /// Secondary line under the title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<String>,
+    /// Red, destructive styling (e.g. delete).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destructive: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateComponentOptions {
+    /// Place a button in the adaptive iOS navigation bar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigation: Option<NavigationPlacement>,
     /// Stable identifier, reported back in component events.
     pub id: String,
     pub kind: ComponentKind,

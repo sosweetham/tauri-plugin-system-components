@@ -35,6 +35,10 @@ export interface TabBarAccessory {
 }
 
 export interface ConfigureTabBarOptions {
+  /** iOS: UIKit-managed tabs and navigation, including Duo's vertical rail.
+   * Defaults to the legacy overlay. Adaptive mode supports up to five tabs;
+   * use navigation buttons instead of `accessory`. Ignored on macOS. */
+  layout?: 'overlay' | 'adaptive';
   items: TabItem[];
   /** Tab to select initially; defaults to the first item. */
   selectedId?: string;
@@ -145,9 +149,34 @@ export interface ComponentProps {
    * middle, `automatic` (default) lets the system decide.
    */
   itemPositioning?: 'fill' | 'centered' | 'automatic';
+
+  // ── navigation-bar `button` ─────────────────────────────────────────────
+  /**
+   * iOS adaptive layout: a native menu (a Liquid Glass popover on iOS 26)
+   * opened by tapping the button. Choices arrive as a `select` component
+   * event whose `detail` is the item id. An empty list removes the menu, so
+   * taps report `click` again.
+   */
+  menu?: MenuItem[];
+}
+
+/** One action in a navigation-bar button's menu. */
+export interface MenuItem {
+  /** Reported as the `select` event's `detail`. */
+  id: string;
+  title: string;
+  sfSymbol?: string;
+  /** Secondary line under the title. */
+  subtitle?: string;
+  /** Red, destructive styling; grouped in its own section at the bottom. */
+  destructive?: boolean;
 }
 
 export interface CreateComponentOptions {
+  /** iOS adaptive layout only: place a button in the system navigation bar.
+   * Set props.label for VoiceOver; an image/symbol hides the visible title.
+   * Clicks use the usual component event. Anchor/dx/dy are ignored. */
+  navigation?: 'leading' | 'trailing';
   /** Stable identifier, reported back in component events. */
   id: string;
   kind: ComponentKind;
@@ -177,7 +206,7 @@ export interface ComponentEvent {
   on?: boolean;
   /** Slider value, on `change` events from sliders. */
   value?: number;
-  /** The chosen tab id, on `select` events from a `tabBar`. */
+  /** The chosen tab id (`tabBar`) or menu item id (navigation button) on `select` events. */
   detail?: string;
 }
 
@@ -561,4 +590,13 @@ export async function setWindowGlass(
 /** Removes the glass view installed by {@link setWindowGlass}. macOS only. */
 export async function clearWindowGlass(): Promise<void> {
   await invoke('plugin:system-components|clear_window_glass');
+}
+
+/** Insets occupied by UIKit navigation, including the system status area.
+ * Subscribe before configuring adaptive tabs; updates follow layout/rotation.
+ * Use max(inset, env(safe-area-inset-*)), not their sum. iOS only. */
+export async function onTabBarLayoutChanged(
+  handler: (insets: { top: number; right: number; bottom: number; left: number }) => void,
+) {
+  return addPluginListener('system-components', 'tabBarLayoutChanged', handler);
 }
