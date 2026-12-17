@@ -50,7 +50,10 @@ final class SegmentedAndDocumentTests: XCTestCase {
         {"items":[{"id":"fri","title":"Fri"},{"id":"sat","title":"Sat"}]}
         """))
         XCTAssertEqual(control.selectedSegmentIndex, 0)
-        XCTAssertEqual(events.map(\.2), ["fri"])
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?.0, "days")
+        XCTAssertEqual(events.first?.1, "select")
+        XCTAssertEqual(events.first?.2, "fri")
     }
 
     @MainActor func testDocumentPinSticksAndStopsAtContainingBlock() throws {

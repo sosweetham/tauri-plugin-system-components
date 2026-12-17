@@ -220,8 +220,9 @@ export interface CreateComponentOptions {
   /**
    * Insert the view *below* the webview instead of above it. The webview is
    * made transparent so unpainted DOM regions reveal the view (e.g. a
-   * full-window `fill` backdrop image behind the page). With `document`, the
-   * view sits under the page content and still scrolls with it.
+   * full-window `fill` backdrop image behind the page). On iOS, with
+   * `document`, the view sits under the page content and still scrolls with
+   * it (macOS treats `document` as `absolute`).
    */
   below?: boolean;
   /** Child components, when `kind === 'container'` — arranged along
