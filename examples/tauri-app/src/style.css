@@ -238,3 +238,27 @@ body.desktop-glass .tab-bar-html {
   background: rgba(255, 255, 255, 0.3);
   opacity: 1;
 }
+
+/* Placeholder for the native segmented control (document anchor). */
+.segment-slot {
+  height: 36px;
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+}
+
+.segment-slot button.active {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+section {
+  margin-bottom: 16px;
+}
+
+.safe-probe {
+  position: fixed;
+  top: 0;
+  height: env(safe-area-inset-top);
+  visibility: hidden;
+  pointer-events: none;
+}

@@ -17,6 +17,8 @@
     applyTabBar,
     currentAvatar,
     readFileAsDataUrl,
+    setLayout,
+    isIOS,
   } from '../playground.svelte.js';
 
   let { glass = null, nativeBar = false, selected = 'settings' } = $props();
@@ -195,6 +197,29 @@
         Clear
       </button>
     </div>
+  </div>
+{/if}
+
+{#if nativeBar && isIOS}
+  <div class="card">
+    <h2>Adaptive navigation (iOS)</h2>
+    <p class="muted">
+      <code>layout: 'adaptive'</code> hands the tabs to UIKit: a bottom bar on
+      iPhone, a side rail where the system uses one. It also adds a Refresh
+      button and a More menu to the system navigation bar. The page padding
+      follows <code>onTabBarLayoutChanged</code>.
+    </p>
+    <p class="muted">
+      layout: {pg.layout} · insets: top {Math.round(pg.insets.top)}, bottom
+      {Math.round(pg.insets.bottom)}, left {Math.round(pg.insets.left)}, right
+      {Math.round(pg.insets.right)}
+    </p>
+    <button
+      onclick={() =>
+        run('layout', () => setLayout(pg.layout === 'adaptive' ? 'overlay' : 'adaptive', selected))}
+    >
+      {pg.layout === 'adaptive' ? 'Back to overlay bar' : 'Switch to adaptive'}
+    </button>
   </div>
 {/if}
 

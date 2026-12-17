@@ -8,12 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@sosweetham/tauri-plugin-system-components-api':
+        specifier: link:../..
+        version: link:../..
       '@tauri-apps/api':
         specifier: ^2.0.0
         version: 2.11.0
-      tauri-plugin-liquid-glass-api:
-        specifier: link:../..
-        version: link:../..
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
         specifier: ^5.0.0
