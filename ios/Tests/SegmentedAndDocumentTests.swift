@@ -43,6 +43,14 @@ final class SegmentedAndDocumentTests: XCTestCase {
         XCTAssertEqual(events.last?.0, "days")
         XCTAssertEqual(events.last?.1, "select")
         XCTAssertEqual(events.last?.2, "mon")
+
+        // Items without the selected id: the first is selected and reported.
+        events.removeAll()
+        SegmentedComponent.update(view, try decode(ComponentPropsArgs.self, """
+        {"items":[{"id":"fri","title":"Fri"},{"id":"sat","title":"Sat"}]}
+        """))
+        XCTAssertEqual(control.selectedSegmentIndex, 0)
+        XCTAssertEqual(events.map(\.2), ["fri"])
     }
 
     @MainActor func testDocumentPinSticksAndStopsAtContainingBlock() throws {

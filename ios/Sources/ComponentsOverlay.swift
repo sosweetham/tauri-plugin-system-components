@@ -113,7 +113,21 @@ final class ComponentsOverlayController: UIViewController {
 
         let props = args.props
         let anchor = args.anchor ?? "topTrailing"
-        if args.below ?? false, let webView {
+        if anchor == "document", let scrollView = webView?.scrollView {
+            if args.below ?? false, let webView {
+                // Under the page content, revealed through transparent DOM regions.
+                webView.isOpaque = false
+                webView.backgroundColor = .clear
+                scrollView.backgroundColor = .clear
+                scrollView.insertSubview(container, at: 0)
+            } else {
+                scrollView.addSubview(container)
+            }
+            let pin = ScrollPin(view: container, scrollView: scrollView, props: props)
+            pin.observe()
+            pin.apply()
+            pins[args.id] = pin
+        } else if args.below ?? false, let webView {
             // Below the webview: make the webview transparent so unpainted DOM
             // regions reveal the native view (barcode-scanner pattern).
             webView.isOpaque = false
@@ -126,12 +140,6 @@ final class ComponentsOverlayController: UIViewController {
                 parent.insertSubview(container, belowSubview: webView)
                 placeByFrame(container, in: parent, anchor: anchor, props: props)
             }
-        } else if anchor == "document", let scrollView = webView?.scrollView {
-            scrollView.addSubview(container)
-            let pin = ScrollPin(view: container, scrollView: scrollView, props: props)
-            pin.observe()
-            pin.apply()
-            pins[args.id] = pin
         } else if anchor == "absolute" || anchor == "fill" {
             view.addSubview(container)
             placeByFrame(container, in: view, anchor: anchor, props: props)

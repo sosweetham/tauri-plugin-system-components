@@ -22,6 +22,9 @@ final class ComponentSegmentedControl: UISegmentedControl {
     var items: [TabItemArgs] = []
     var badgeColor: UIColor = .systemRed
     var badgeTextColor: UIColor = .white
+    /// Reports a selection to JS: user taps, and the fallback when an update drops
+    /// the selected item.
+    var onSelect: ((String) -> Void)?
 
     /// Set explicitly so image (badged) segments match title segments exactly.
     static let font = UIFont.systemFont(ofSize: 15, weight: .medium)
@@ -102,12 +105,13 @@ enum SegmentedComponent: ComponentBuilder {
         control.select(props?.selectedId ?? items.first?.id)
         let id = args.id
         let emit = ctx.emit
+        control.onSelect = { emit(id, "select", nil, nil, $0) }
         control.addAction(
             UIAction { [weak control] _ in
                 guard let control, control.selectedSegmentIndex >= 0,
                     control.selectedSegmentIndex < control.ids.count
                 else { return }
-                emit(id, "select", nil, nil, control.ids[control.selectedSegmentIndex])
+                control.onSelect?(control.ids[control.selectedSegmentIndex])
             },
             for: .valueChanged)
         return glassPlatter(around: control) ?? control
@@ -158,6 +162,12 @@ enum SegmentedComponent: ComponentBuilder {
             segmented.ids = items.map { $0.id }
             segmented.build()
             segmented.select(props.selectedId ?? current)
+            // The selected item is gone: select the first, as the tab bar does, and
+            // report it so JS stops tracking the removed id.
+            if segmented.selectedSegmentIndex == UISegmentedControl.noSegment, let first = segmented.ids.first {
+                segmented.select(first)
+                if current != nil || props.selectedId != nil { segmented.onSelect?(first) }
+            }
         } else if props.badgeColor != nil || props.badgeTextColor != nil {
             segmented.build()
         }

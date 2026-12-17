@@ -347,7 +347,9 @@ pub struct CreateComponentOptions {
     /// Insert the view *below* the webview instead of above it. The webview
     /// is made transparent so unpainted DOM regions reveal the view — this
     /// is how glass panels sit behind DOM content (text stays sharp on
-    /// top while the glass refracts what's behind the page).
+    /// top while the glass refracts what's behind the page). With
+    /// `Document`, the view sits under the page content and still scrolls
+    /// with it.
     #[serde(default)]
     pub below: bool,
     /// Child components, when `kind == container` — arranged along

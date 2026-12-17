@@ -169,7 +169,8 @@ export interface ComponentProps {
    * reads the item `id`). Updating `items` on a `segmented` rebuilds it. */
   items?: TabItem[];
   /** Selected item id (defaults to the first); via update, re-selects
-   * without emitting an event. */
+   * without emitting an event. If updated `segmented` items drop the selected
+   * item, the first is selected and reported as a `select` event. */
   selectedId?: string;
   /**
    * How the bar lays out its items (maps to `UITabBar.itemPositioning`):
@@ -219,7 +220,8 @@ export interface CreateComponentOptions {
   /**
    * Insert the view *below* the webview instead of above it. The webview is
    * made transparent so unpainted DOM regions reveal the view (e.g. a
-   * full-window `fill` backdrop image behind the page).
+   * full-window `fill` backdrop image behind the page). With `document`, the
+   * view sits under the page content and still scrolls with it.
    */
   below?: boolean;
   /** Child components, when `kind === 'container'` — arranged along
