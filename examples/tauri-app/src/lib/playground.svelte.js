@@ -17,7 +17,7 @@ export const pg = $state({
   background: null,
   /** hex accent for the native tab bar; '' → system default */
   tabTint: '',
-  /** iOS tab layout: 'overlay' (floating bar) or 'adaptive' (UIKit-managed) */
+  /** mobile tab layout: 'overlay' (floating bar) or 'adaptive' (system-managed) */
   layout: 'overlay',
   /** insets taken by adaptive navigation, from onTabBarLayoutChanged */
   insets: { top: 0, right: 0, bottom: 0, left: 0 },
@@ -25,10 +25,15 @@ export const pg = $state({
   navEvent: '',
 });
 
-/** Segmented controls, the document anchor and adaptive navigation are iOS only. */
 export const isIOS =
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1);
+
+export const isAndroid = /Android/.test(navigator.userAgent);
+
+/** Segmented controls, the document anchor and adaptive navigation run on
+ * iOS and Android; desktop builds keep the simpler demo. */
+export const isMobile = isIOS || isAndroid;
 
 export const tabs = [
   { id: 'home', title: 'Home', sfSymbol: 'house.fill', icon: '⌂' },
@@ -59,7 +64,7 @@ export async function applyTabBar(selectedId) {
 
 const NAV_BUTTONS = ['nav-refresh', 'nav-more'];
 
-/** Switches between the floating overlay bar and adaptive UIKit navigation.
+/** Switches between the floating overlay bar and adaptive system navigation.
  * Adaptive mode also puts two buttons in the system navigation bar: a plain
  * button (click events) and one with a native menu (select events). */
 export async function setLayout(layout, selectedId) {

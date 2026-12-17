@@ -254,11 +254,3 @@ body.desktop-glass .tab-bar-html {
 section {
   margin-bottom: 16px;
 }
-
-.safe-probe {
-  position: fixed;
-  top: 0;
-  height: env(safe-area-inset-top);
-  visibility: hidden;
-  pointer-events: none;
-}

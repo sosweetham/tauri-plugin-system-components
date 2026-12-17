@@ -260,6 +260,10 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
 
     var bottomInset: CGFloat { CGFloat(currentInsets["bottom"] ?? 0) }
 
+    /// The last published top inset (status area plus navigation buttons), without
+    /// forcing a layout; 0 while the chrome is hidden.
+    var topInset: CGFloat { CGFloat(lastInsets["top"] ?? 0) }
+
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         refreshButtons()
         let index = tabs.selectedIndex

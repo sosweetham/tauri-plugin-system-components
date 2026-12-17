@@ -18,7 +18,7 @@
     currentAvatar,
     readFileAsDataUrl,
     setLayout,
-    isIOS,
+    isMobile,
   } from '../playground.svelte.js';
 
   let { glass = null, nativeBar = false, selected = 'settings' } = $props();
@@ -200,12 +200,12 @@
   </div>
 {/if}
 
-{#if nativeBar && isIOS}
+{#if nativeBar && isMobile}
   <div class="card">
-    <h2>Adaptive navigation (iOS)</h2>
+    <h2>Adaptive navigation (iOS, Android)</h2>
     <p class="muted">
-      <code>layout: 'adaptive'</code> hands the tabs to UIKit: a bottom bar on
-      iPhone, a side rail where the system uses one. It also adds a Refresh
+      <code>layout: 'adaptive'</code> hands the tabs to the system: a bottom bar on
+      phones, a side rail where the system uses one. It also adds a Refresh
       button and a More menu to the system navigation bar. The page padding
       follows <code>onTabBarLayoutChanged</code>.
     </p>
@@ -244,10 +244,10 @@
   <div class="card">
     <h2>Native tab bar</h2>
     <button onclick={() => run('setBadge', () => setBadge('gallery', '3'))}>
-      Badge Gallery (iOS)
+      Badge Gallery (mobile)
     </button>
     <button onclick={() => run('clearBadge', () => setBadge('gallery'))}>
-      Clear badge (iOS)
+      Clear badge (mobile)
     </button>
     <button
       onclick={() =>

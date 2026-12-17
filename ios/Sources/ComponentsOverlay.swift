@@ -41,6 +41,9 @@ final class ScrollPin {
     /// sticky, the view stops sticking once its bottom reaches it.
     var stickyBottom: CGFloat?
     var observations: [NSKeyValueObservation] = []
+    /// Bottom edge, in window points, of the native chrome covering the top of the
+    /// screen (status bar, adaptive navigation bar). Sticky pins stay below it.
+    var topChrome: () -> CGFloat = { 0 }
 
     init(view: UIView, scrollView: UIScrollView, props: ComponentPropsArgs?) {
         self.view = view
@@ -75,7 +78,10 @@ final class ScrollPin {
         let zoom = scrollView.zoomScale
         var top = y
         if let stickyTop {
-            let visibleTop = (scrollView.contentOffset.y + scrollView.adjustedContentInset.top) / zoom
+            // Below the content inset and below any native chrome over the webview.
+            let chrome = topChrome() - (scrollView.window.map { scrollView.convert(CGPoint.zero, to: $0).y } ?? 0)
+            let covered = max(scrollView.adjustedContentInset.top, chrome)
+            let visibleTop = (scrollView.contentOffset.y + covered) / zoom
             top = max(top, visibleTop + stickyTop)
             if let stickyBottom { top = max(y, min(top, stickyBottom - height)) }
         }
@@ -103,6 +109,11 @@ final class GlassCapsuleView: UIVisualEffectView {
 final class ComponentsOverlayController: UIViewController {
     private var components: [String: (container: UIView, control: UIView, kind: String)] = [:]
     private var pins: [String: ScrollPin] = [:]
+    /// See `ScrollPin.topChrome`. Set by the plugin.
+    var topChrome: () -> CGFloat = { 0 }
+
+    /// Re-place sticky pins after the top chrome changes without a scroll.
+    func refreshPins() { pins.values.forEach { $0.apply() } }
     private weak var webViewRef: WKWebView?
     /// (id, event, on, value, detail)
     var onEvent: ((String, String, Bool?, Double?, String?) -> Void)?
@@ -134,6 +145,7 @@ final class ComponentsOverlayController: UIViewController {
                 scrollView.addSubview(container)
             }
             let pin = ScrollPin(view: container, scrollView: scrollView, props: props)
+            pin.topChrome = { [weak self] in self?.topChrome() ?? 0 }
             pin.observe()
             pin.apply()
             pins[args.id] = pin

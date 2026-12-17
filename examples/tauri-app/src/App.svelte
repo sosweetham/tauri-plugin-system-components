@@ -9,7 +9,7 @@
     setWindowGlass,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import TabBarHtml from './lib/TabBarHtml.svelte';
-  import { pg, tabs, applyTabBar, isIOS } from './lib/playground.svelte.js';
+  import { pg, tabs, applyTabBar, isMobile } from './lib/playground.svelte.js';
   import Home from './lib/pages/Home.svelte';
   import Gallery from './lib/pages/Gallery.svelte';
   import Profile from './lib/pages/Profile.svelte';
@@ -29,7 +29,7 @@
   // track its reactive reads and re-run the whole init on every change,
   // stacking duplicate tabSelected listeners.
   onMount(async () => {
-    if (isIOS) {
+    if (isMobile) {
       // Subscribe before configuring: adaptive layout reports its insets on
       // the first layout pass.
       await onTabBarLayoutChanged((insets) => (pg.insets = insets)).catch(() => {});
@@ -39,7 +39,8 @@
       }).catch(() => {});
     }
     try {
-      // iOS: native Liquid Glass UITabBar; macOS: NSSegmentedControl in a
+      // iOS: native Liquid Glass UITabBar; Android: Material 3 navigation bar;
+      // macOS: NSSegmentedControl in a
       // floating glass capsule. Windows/Linux reject with "unsupported on
       // this platform" — the documented signal to use the HTML bar instead.
       await applyTabBar(selected);
@@ -64,7 +65,7 @@
 
   const Page = $derived(pages[selected]);
 
-  // Adaptive layout: pad by the insets UIKit navigation takes (tabs at the
+  // Adaptive layout: pad by the insets system navigation takes (tabs at the
   // bottom, or a side rail), never less than the safe area.
   const padding = $derived.by(() => {
     if (nativeBar && pg.layout === 'adaptive') {

@@ -54,18 +54,19 @@ pub enum NavigationPlacement {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConfigureTabBarOptions {
-    /// Opt into UIKit-managed tab/navigation placement on iOS.
+    /// Opt into system-managed tab/navigation placement (UIKit on iOS,
+    /// Material 3 bar or rail on Android).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<TabBarLayout>,
     pub items: Vec<TabItem>,
     /// Tab to select initially; defaults to the first item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_id: Option<String>,
-    /// Hex accent color `#RRGGBB[AA]` — selected-item color on iOS, glass
+    /// Hex accent color `#RRGGBB[AA]` — selected-item color on iOS and Android, glass
     /// capsule tint + selected segment color on macOS.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint: Option<String>,
-    /// Optional circular account button beside the bar (iOS). Ignored on macOS,
+    /// Optional circular account button beside the bar (iOS, Android). Ignored on macOS,
     /// where the account button is an overlay component instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accessory: Option<AccessoryItem>,
@@ -85,7 +86,7 @@ pub struct SheetOption {
     pub label: String,
 }
 
-/// One row in a native sheet (iOS), rendered natively. Tappable rows report
+/// One row in a native sheet (iOS, Android), rendered natively. Tappable rows report
 /// the `id` via `sheetRow`; form rows report via `sheetField` / `sheetSubmit`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,7 +124,7 @@ pub struct SheetRow {
     pub options: Option<Vec<SheetOption>>,
 }
 
-/// Present a native Liquid Glass bottom sheet (iOS) with natively-rendered rows.
+/// Present a native bottom sheet (Liquid Glass on iOS, Material on Android) with natively-rendered rows.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PresentSheetOptions {
@@ -169,7 +170,7 @@ pub struct WindowGlassOptions {
 }
 
 /// Payload of the `system-components://tab-selected` event emitted on macOS
-/// (iOS delivers the same shape through the plugin event channel).
+/// (iOS and Android deliver the same shape through the plugin event channel).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TabSelectedPayload {
@@ -204,7 +205,8 @@ pub enum ComponentKind {
     TabBar,
     /// UISegmentedControl (the iOS "tab view" of the HIG) — on a Liquid Glass
     /// capsule on iOS 26. `props.items` are the segments; selection arrives as a
-    /// `select` component event whose `detail` is the chosen item id. iOS only.
+    /// `select` component event whose `detail` is the chosen item id. iOS and
+    /// Android.
     Segmented,
 }
 
@@ -232,8 +234,8 @@ pub enum ComponentAnchor {
     Fill,
     /// Position by `props.x`/`props.y` in *document* coordinates. The view
     /// lives inside the webview's scroll view, so it scrolls with the page
-    /// natively; `props.stickyTop` pins it like `position: sticky`. iOS only
-    /// (macOS treats it as `Absolute`).
+    /// natively; `props.stickyTop` pins it like `position: sticky`. iOS and
+    /// Android (macOS treats it as `Absolute`).
     Document,
 }
 
@@ -270,8 +272,9 @@ pub struct ComponentProps {
     pub y: Option<f64>,
     /// Corner radius for `glass` panels.
     pub corner_radius: Option<f64>,
-    /// `document` anchor: sticky offset from the top of the visible area.
-    /// An update can change it but not remove it — recreate the component to
+    /// `document` anchor: sticky offset from the top of the visible area,
+    /// which starts below the status bar and, in the adaptive layout, the
+    /// navigation bar. An update can change it but not remove it — recreate the component to
     /// stop sticking.
     pub sticky_top: Option<f64>,
     /// `document` anchor: bottom edge of the containing block, in document
@@ -302,7 +305,7 @@ pub struct ComponentProps {
     pub selected_id: Option<String>,
 
     // ── navigation-bar `button` ──────────────────────────────────────────
-    /// A native menu opened by tapping the button (iOS adaptive layout).
+    /// A native menu opened by tapping the button (adaptive layout, iOS and Android).
     /// Choices arrive as a `select` component event whose `detail` is the
     /// item id; an empty list removes the menu so taps `click` again.
     pub menu: Option<Vec<MenuItem>>,
@@ -328,8 +331,8 @@ pub struct MenuItem {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateComponentOptions {
-    /// Place a button in the adaptive iOS navigation bar. Top-level components
-    /// only: iOS rejects it on `children`.
+    /// Place a button in the adaptive navigation bar (iOS, Android). Top-level
+    /// components only: it is rejected on `children`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation: Option<NavigationPlacement>,
     /// Stable identifier, reported back in component events.
@@ -382,7 +385,7 @@ pub struct RemoveComponentOptions {
 }
 
 /// Payload of the `system-components://component-event` event on macOS (iOS
-/// delivers the same shape through the plugin event channel).
+/// and Android deliver the same shape through the plugin event channel).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentEventPayload {

@@ -6,7 +6,7 @@
     removeComponent,
     onComponentEvent,
   } from '@sosweetham/tauri-plugin-system-components-api';
-  import { pg, isIOS } from '../playground.svelte.js';
+  import { isMobile } from '../playground.svelte.js';
 
   let { nativeBar = false } = $props();
 
@@ -28,16 +28,15 @@
     swatches.filter((s) => filter === 'all' || (filter === 'warm') === s.warm),
   );
 
-  // iOS: a native segmented control with the `document` anchor. It lives in
+  // iOS and Android: a native segmented control with the `document` anchor. It lives in
   // the webview's scroll view, scrolls with the page without any JS, sticks
   // below the top like `position: sticky`, and stops at the end of the
   // section. Elsewhere, the HTML buttons below stand in for it.
-  const native = isIOS && nativeBar;
+  const native = isMobile && nativeBar;
   const ID = 'gallery-filter';
 
   /** @type {HTMLElement} */ let slot;
   /** @type {HTMLElement} */ let section;
-  /** @type {HTMLElement} */ let safeProbe;
   let listener = null;
   let observer = null;
 
@@ -50,7 +49,8 @@
       y: r.top + window.scrollY,
       width: r.width,
       height: r.height,
-      stickyTop: Math.max(pg.insets.top, safeProbe.offsetHeight) + 8,
+      // Measured from below the status bar and navigation bar, natively.
+      stickyTop: 8,
       stickyBottom: s.bottom + window.scrollY,
     };
   }
@@ -80,20 +80,12 @@
     observer.observe(document.body);
   });
 
-  // The navigation bar's height changes the sticky offset.
-  $effect(() => {
-    pg.insets.top;
-    if (native && slot) sync();
-  });
-
   onDestroy(() => {
     observer?.disconnect();
     listener?.unregister();
     if (native) removeComponent(ID).catch(() => {});
   });
 </script>
-
-<div class="safe-probe" bind:this={safeProbe}></div>
 
 <div class="card">
   <h1>Gallery</h1>

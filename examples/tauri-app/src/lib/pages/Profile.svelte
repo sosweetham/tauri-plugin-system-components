@@ -85,7 +85,7 @@
   <h1>Profile</h1>
   <p>
     This page switch was driven by a native <code>tabSelected</code> event on
-    iOS (or the HTML bar elsewhere) — the web app owns all page state.
+    iOS and Android (or the HTML bar elsewhere) — the web app owns all page state.
   </p>
 </div>
 

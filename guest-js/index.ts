@@ -36,6 +36,7 @@ export interface TabBarAccessory {
 
 export interface ConfigureTabBarOptions {
   /** iOS: UIKit-managed tabs and navigation, including Duo's vertical rail.
+   * Android: a Material 3 navigation bar, or a navigation rail on wide windows.
    * Defaults to the legacy overlay. Adaptive mode supports up to five tabs;
    * use navigation buttons instead of `accessory`. Ignored on macOS. */
   layout?: 'overlay' | 'adaptive';
@@ -43,13 +44,14 @@ export interface ConfigureTabBarOptions {
   /** Tab to select initially; defaults to the first item. */
   selectedId?: string;
   /**
-   * Hex accent color `#RRGGBB[AA]` — selected-item color on iOS, glass
+   * Hex accent color `#RRGGBB[AA]` — selected-item color on iOS and Android, glass
    * capsule tint + selected segment color on macOS.
    */
   tint?: string;
   /**
    * Optional circular account button beside the bar — iOS renders it as a
-   * native tab-bar accessory (the bar shrinks to make room); taps arrive
+   * native tab-bar accessory (the bar shrinks to make room), Android as a
+   * circular button beside the bar; taps arrive
    * through {@link onTabSelected} with this `id`. Ignored on macOS.
    */
   accessory?: TabBarAccessory;
@@ -78,7 +80,7 @@ export type ComponentKind =
   /** A segmented control (the HIG "tab view"), on a Liquid Glass capsule on
    * iOS 26: `props.items` are the segments (an item `badge` renders as a
    * colored pill); selection arrives as a `select` event whose `detail` is the
-   * chosen item id. iOS only. */
+   * chosen item id. iOS and Android (a Material 3 segmented button). */
   | 'segmented';
 
 /** Where a component is pinned, relative to the window/safe area. */
@@ -101,8 +103,8 @@ export type ComponentAnchor =
   /** Position by `props.x`/`props.y` in *document* coordinates (CSS points
    * from the top of the page). The view lives inside the webview's scroll view
    * and scrolls with the content natively — no per-frame JS sync — and
-   * `props.stickyTop` pins it like `position: sticky`. iOS only (macOS treats
-   * it as `absolute`). */
+   * `props.stickyTop` pins it like `position: sticky`. iOS and Android (Android
+   * follows the WebView's scroll and zoom); macOS treats it as `absolute`. */
   | 'document';
 
 /** Per-kind properties. All optional; irrelevant fields are ignored. */
@@ -140,7 +142,9 @@ export interface ComponentProps {
   /** Corner radius for `glass` panels. */
   cornerRadius?: number;
   /** `document` anchor: stick this many CSS points below the top of the
-   * visible area, like `position: sticky; top: …`. An update can change it
+   * visible area, like `position: sticky; top: …`. The visible area starts
+   * below the status bar and, in the adaptive layout, the navigation bar, so
+   * `stickyTop: 8` sits just under the native chrome. An update can change it
    * but not remove it — recreate the component to stop sticking. */
   stickyTop?: number;
   /** `document` anchor: bottom edge of the containing block, in page CSS
@@ -181,7 +185,8 @@ export interface ComponentProps {
 
   // ── navigation-bar `button` ─────────────────────────────────────────────
   /**
-   * iOS adaptive layout: a native menu (a Liquid Glass popover on iOS 26)
+   * Adaptive layout: a native menu (a Liquid Glass popover on iOS 26, a
+   * Material dropdown menu on Android)
    * opened by tapping the button. Choices arrive as a `select` component
    * event whose `detail` is the item id. An empty list removes the menu, so
    * taps report `click` again.
@@ -202,10 +207,11 @@ export interface MenuItem {
 }
 
 export interface CreateComponentOptions {
-  /** iOS adaptive layout only: place a button in the system navigation bar.
+  /** Adaptive layout only (iOS, Android): place a button in the system
+   * navigation bar.
    * Set props.label for VoiceOver; an image/symbol hides the visible title.
    * Clicks use the usual component event. Anchor/dx/dy are ignored.
-   * Top-level components only: iOS rejects it on `children`. */
+   * Top-level components only: it is rejected on `children`. */
   navigation?: 'leading' | 'trailing';
   /** Stable identifier, reported back in component events. */
   id: string;
@@ -273,13 +279,15 @@ export interface TabSelectedListener {
 /**
  * Mounts (or reconfigures) the native tab bar over the webview.
  *
- * **iOS and macOS** — rejects on Windows/Linux/Android. That rejection is
+ * **iOS, Android and macOS** — rejects on Windows/Linux. That rejection is
  * the supported way to detect the platform: catch it and render an HTML tab
  * bar instead.
  *
  * - iOS: a real `UITabBar`. On iOS 26+ (app built with Xcode 26) it's
  *   Liquid Glass and refracts the web content behind it; older versions get
  *   the classic translucent bar.
+ * - Android: a Material 3 navigation bar drawn with Jetpack Compose above the
+ *   webview, on a translucent capsule surface (no glass material exists).
  * - macOS: an `NSSegmentedControl` (the native tab-switcher control) inside
  *   a floating `NSGlassEffectView` capsule on macOS 26, blur capsule on
  *   older systems.
@@ -292,31 +300,31 @@ export async function configureTabBar(
   await invoke('plugin:system-components|configure_tab_bar', { options });
 }
 
-/** Unmounts the native tab bar. iOS/macOS. */
+/** Unmounts the native tab bar. iOS/Android/macOS. */
 export async function removeTabBar(): Promise<void> {
   await invoke('plugin:system-components|remove_tab_bar');
 }
 
-/** Shows a previously hidden tab bar. iOS/macOS. */
+/** Shows a previously hidden tab bar. iOS/Android/macOS. */
 export async function showTabBar(): Promise<void> {
   await invoke('plugin:system-components|show_tab_bar');
 }
 
-/** Hides the tab bar without unmounting it. iOS/macOS. */
+/** Hides the tab bar without unmounting it. iOS/Android/macOS. */
 export async function hideTabBar(): Promise<void> {
   await invoke('plugin:system-components|hide_tab_bar');
 }
 
 /**
  * Programmatically selects a tab. Does **not** emit a `tabSelected` event
- * (matching AppKit/UIKit, which only report user interaction). iOS/macOS.
+ * (matching AppKit/UIKit, which only report user interaction). iOS/Android/macOS.
  */
 export async function selectTab(id: string): Promise<void> {
   await invoke('plugin:system-components|select_tab', { options: { id } });
 }
 
 /**
- * Sets (or clears, when `value` is omitted) a tab's badge. iOS only —
+ * Sets (or clears, when `value` is omitted) a tab's badge. iOS and Android —
  * NSSegmentedControl has no badge concept, so this rejects on macOS.
  */
 export async function setBadge(id: string, value?: string): Promise<void> {
@@ -326,7 +334,7 @@ export async function setBadge(id: string, value?: string): Promise<void> {
 /**
  * Height of the region the bar occludes at the bottom of the window, in CSS
  * points — pad your page's bottom by this so content can scroll clear of the
- * floating bar. iOS/macOS.
+ * floating bar. iOS/Android/macOS.
  */
 export async function getTabBarInsets(): Promise<TabBarInsets> {
   return await invoke('plugin:system-components|get_tab_bar_insets');
@@ -334,10 +342,10 @@ export async function getTabBarInsets(): Promise<TabBarInsets> {
 
 /**
  * Listens for user taps on the native tab bar. Drive your page switching
- * from this. iOS/macOS (never fires elsewhere).
+ * from this. iOS/Android/macOS (never fires elsewhere).
  *
  * Internally this subscribes to both transports — the mobile plugin event
- * channel (iOS) and the `system-components://tab-selected` Tauri event (macOS);
+ * channel (iOS, Android) and the `system-components://tab-selected` Tauri event (macOS);
  * only the platform-active one ever fires.
  */
 export async function onTabSelected(
@@ -367,7 +375,7 @@ export interface SheetSelectOption {
   label: string;
 }
 
-/** One natively-rendered row in a native sheet (iOS). */
+/** One natively-rendered row in a native sheet (iOS, Android). */
 export interface SheetRow {
   /** Stable id reported in events. */
   id: string;
@@ -432,7 +440,7 @@ export interface SheetSubmitEvent {
 }
 
 /**
- * Presents a native Liquid Glass bottom sheet (iOS) — real detents, grabber,
+ * Presents a native Liquid Glass bottom sheet (iOS; a Material bottom sheet on Android) — real detents, grabber,
  * drag-to-dismiss — whose rows are rendered natively from `rows`. Rejects on
  * macOS/Windows/Linux (use an HTML sheet there). Row taps arrive through
  * {@link onSheetRow}; user dismissal through {@link onSheetDismissed}.
@@ -441,7 +449,7 @@ export async function presentSheet(options: PresentSheetOptions): Promise<void> 
   await invoke('plugin:system-components|present_sheet', { options });
 }
 
-/** Dismisses a sheet by id. iOS. */
+/** Dismisses a sheet by id. iOS/Android. */
 export async function dismissSheet(id: string): Promise<void> {
   await invoke('plugin:system-components|dismiss_sheet', { options: { id } });
 }
@@ -533,11 +541,12 @@ export async function onSheetSubmit(
 /**
  * Creates (or replaces, by `id`) a native overlay component floating over
  * the webview: switch, button, slider, progress bar, or image view (e.g. a
- * user avatar). iOS and macOS — rejects on Windows/Linux/Android.
+ * user avatar). iOS, Android and macOS — rejects on Windows/Linux.
  *
  * Interactive components report through {@link onComponentEvent}. Pass
  * `props.glass: true` to float the control in a glass capsule (real glass
- * on iOS 26 / macOS 26, material blur before that).
+ * on iOS 26 / macOS 26, material blur before that, a translucent Material
+ * surface on Android).
  */
 export async function createComponent(
   options: CreateComponentOptions,
@@ -545,7 +554,7 @@ export async function createComponent(
   await invoke('plugin:system-components|create_component', { options });
 }
 
-/** Updates a component's props (state, value, label, image). iOS/macOS. */
+/** Updates a component's props (state, value, label, image). iOS/Android/macOS. */
 export async function updateComponent(
   id: string,
   props: ComponentProps,
@@ -568,7 +577,7 @@ export async function updateComponents(
   });
 }
 
-/** Removes a component created with {@link createComponent}. iOS/macOS. */
+/** Removes a component created with {@link createComponent}. iOS/Android/macOS. */
 export async function removeComponent(id: string): Promise<void> {
   await invoke('plugin:system-components|remove_component', { options: { id } });
 }
@@ -602,7 +611,7 @@ export async function onComponentEvent(
 /**
  * Reports whether the real `NSGlassEffectView` (macOS 26+) is available,
  * or whether {@link setWindowGlass} would fall back to a blur. Resolves
- * `{ supported: false, fallback: false }` on iOS/Windows/Linux.
+ * `{ supported: false, fallback: false }` on iOS/Android/Windows/Linux.
  */
 export async function isGlassSupported(): Promise<GlassSupport> {
   return await invoke('plugin:system-components|is_glass_supported');
@@ -628,9 +637,10 @@ export async function clearWindowGlass(): Promise<void> {
   await invoke('plugin:system-components|clear_window_glass');
 }
 
-/** Insets occupied by UIKit navigation, including the system status area.
+/** Insets occupied by adaptive navigation (UIKit on iOS, Material 3 on
+ * Android), including the system status area.
  * Subscribe before configuring adaptive tabs; updates follow layout/rotation.
- * Use max(inset, env(safe-area-inset-*)), not their sum. iOS only. */
+ * Use max(inset, env(safe-area-inset-*)), not their sum. iOS/Android. */
 export async function onTabBarLayoutChanged(
   handler: (insets: { top: number; right: number; bottom: number; left: number }) => void,
 ) {

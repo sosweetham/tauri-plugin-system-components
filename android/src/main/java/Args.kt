@@ -1,0 +1,190 @@
+package com.sosweetham.systemcomponents
+
+import app.tauri.annotation.InvokeArg
+
+// Invoke argument models, decoded by Tauri's Jackson mapper (unknown fields are
+// ignored; JSON null into a primitive fails, so every optional is nullable).
+// Field names are the camelCase keys the Rust layer serialises (src/models.rs)
+// and mirror ios/Sources/SystemComponentsPlugin.swift + Components/ComponentArgs.swift.
+// Treat instances as read-only once decoded.
+
+// ---------------------------------------------------------------- sheets
+
+@InvokeArg
+internal class SheetOptionArg {
+    lateinit var value: String
+    lateinit var label: String
+}
+
+@InvokeArg
+internal class SheetRowArg {
+    lateinit var id: String
+    var kind: String? = null
+    var label: String = ""
+    var detail: String? = null
+    var image: String? = null
+    var sfSymbol: String? = null
+    var badge: String? = null
+    var destructive: Boolean? = null
+    var header: Boolean? = null
+    var value: String? = null
+    var on: Boolean? = null
+    var placeholder: String? = null
+    var options: List<SheetOptionArg>? = null
+}
+
+@InvokeArg
+internal class PresentSheetArgs {
+    lateinit var id: String
+    var tint: String? = null
+    var rows: List<SheetRowArg> = emptyList()
+}
+
+@InvokeArg
+internal class DismissSheetArgs {
+    lateinit var id: String
+}
+
+// ---------------------------------------------------------------- tab bar
+
+@InvokeArg
+internal class TabItemArgs {
+    lateinit var id: String
+    var title: String = ""
+    var sfSymbol: String? = null
+    /** Bitmap icon as base64 (raw or data: URL), e.g. an avatar. Wins over sfSymbol. */
+    var image: String? = null
+    /** Clip the bitmap to a circle (avatar style). */
+    var circular: Boolean? = null
+    var badge: String? = null
+}
+
+/** The standalone account button beside the bar (overlay layout only). */
+@InvokeArg
+internal class AccessoryArgs {
+    lateinit var id: String
+    var sfSymbol: String? = null
+    var image: String? = null
+}
+
+@InvokeArg
+internal class ConfigureTabBarArgs {
+    /** `"overlay"` (default, also when null) or `"adaptive"`. */
+    var layout: String? = null
+    var items: List<TabItemArgs> = emptyList()
+    var selectedId: String? = null
+    /** Hex accent `#RRGGBB[AA]` for the selected item. */
+    var tint: String? = null
+    /** Overlay layout only; the plugin rejects it with `adaptive`. */
+    var accessory: AccessoryArgs? = null
+    /** Not sent by the Rust layer today; accepted for parity with the tabBar component. */
+    var itemPositioning: String? = null
+
+    val isAdaptive: Boolean get() = layout == "adaptive"
+}
+
+@InvokeArg
+internal class SelectTabArgs {
+    lateinit var id: String
+}
+
+@InvokeArg
+internal class SetBadgeArgs {
+    lateinit var id: String
+    /** null clears the badge; "" shows a dot (as UIKit). */
+    var value: String? = null
+}
+
+// ---------------------------------------------------------------- components
+
+/** One action in a navigation-bar button's menu. */
+@InvokeArg
+internal class MenuItemArgs {
+    lateinit var id: String
+    var title: String = ""
+    var sfSymbol: String? = null
+    var subtitle: String? = null
+    var destructive: Boolean? = null
+}
+
+/**
+ * Per-kind properties. All optional; a component reads only what it needs. In
+ * an update only the non-null fields change (see [Props.merged]).
+ */
+@InvokeArg
+internal class ComponentPropsArgs {
+    var label: String? = null
+    var on: Boolean? = null
+    var value: Double? = null
+    var min: Double? = null
+    var max: Double? = null
+    var sfSymbol: String? = null
+    var image: String? = null
+    var circular: Boolean? = null
+    var glass: Boolean? = null
+    var prominent: Boolean? = null
+    var tint: String? = null
+    var width: Double? = null
+    var height: Double? = null
+    /** Top-left position in CSS px, for `absolute` / `document` placement. */
+    var x: Double? = null
+    var y: Double? = null
+    /** Corner radius for `glass` panels. */
+    var cornerRadius: Double? = null
+    /** `document` anchor: stick this many CSS px below the top of the visible area
+     * (below the status bar and the adaptive top bar). */
+    var stickyTop: Double? = null
+    /** `document` anchor: bottom edge (document CSS px) of the containing block. */
+    var stickyBottom: Double? = null
+    /** `segmented`: fill and text colours of an item's badge pill. */
+    var badgeColor: String? = null
+    var badgeTextColor: String? = null
+    // `container` layout.
+    /** `"horizontal"` (default) or `"vertical"`. */
+    var axis: String? = null
+    /** `"center"` (default), `"leading"`, `"trailing"`, `"fill"`. */
+    var align: String? = null
+    var spacing: Double? = null
+    var inset: Double? = null
+    // `tabBar` / `segmented`.
+    var items: List<TabItemArgs>? = null
+    var selectedId: String? = null
+    /** `"fill"`, `"centered"`, `"automatic"` (default). */
+    var itemPositioning: String? = null
+    /** Navigation-bar button menu; an empty list removes it (taps `click` again). */
+    var menu: List<MenuItemArgs>? = null
+}
+
+@InvokeArg
+internal class CreateComponentArgs {
+    /** `"leading"` / `"trailing"`: a button in the adaptive navigation bar. */
+    var navigation: String? = null
+    lateinit var id: String
+    /** switch | button | slider | progress | image | glass | container | tabBar | segmented */
+    lateinit var kind: String
+    var props: ComponentPropsArgs? = null
+    /** Default `"topTrailing"`; see `ComponentAnchor` in src/models.rs. */
+    var anchor: String? = null
+    var dx: Double? = null
+    var dy: Double? = null
+    /** Insert below the (made-transparent) WebView instead of above it. */
+    var below: Boolean? = null
+    /** Child components, for `kind == "container"` (recursive). */
+    var children: List<CreateComponentArgs>? = null
+}
+
+@InvokeArg
+internal class UpdateComponentArgs {
+    lateinit var id: String
+    var props: ComponentPropsArgs = ComponentPropsArgs()
+}
+
+@InvokeArg
+internal class UpdateComponentsArgs {
+    var components: List<UpdateComponentArgs> = emptyList()
+}
+
+@InvokeArg
+internal class RemoveComponentArgs {
+    lateinit var id: String
+}
