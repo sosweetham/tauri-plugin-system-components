@@ -99,4 +99,48 @@ final class AdaptiveNavigationTests: XCTestCase {
         """.utf8)), webView: nil)
         XCTAssertEqual(controller.tabs.selectedIndex, 0)
     }
+
+    @MainActor func testFallbackReportsTheNewSelection() throws {
+        let controller = AdaptiveTabBarController()
+        var selected: [String] = []
+        controller.onSelect = { selected.append($0) }
+        controller.apply(try JSONDecoder().decode(ConfigureTabBarArgs.self, from: Data("""
+        {"layout":"adaptive","items":[{"id":"a","title":"A"},{"id":"b","title":"B"}],"selectedId":"b"}
+        """.utf8)), webView: nil)
+        XCTAssertEqual(selected, [])
+        controller.apply(try JSONDecoder().decode(ConfigureTabBarArgs.self, from: Data("""
+        {"layout":"adaptive","items":[{"id":"a","title":"A"},{"id":"c","title":"C"}]}
+        """.utf8)), webView: nil)
+        XCTAssertEqual(controller.tabs.selectedIndex, 0)
+        XCTAssertEqual(selected, ["a"])
+    }
+
+    @MainActor func testAnimatedHideAndShowSettleOnTheLastRequest() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let host = UIViewController()
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let controller = AdaptiveTabBarController()
+        controller.mount(on: host)
+        controller.apply(try JSONDecoder().decode(ConfigureTabBarArgs.self, from: Data("""
+        {"layout":"adaptive","items":[{"id":"library","title":"Library"}]}
+        """.utf8)), webView: nil)
+        let settle = { RunLoop.main.run(until: Date().addingTimeInterval(0.6)) }
+
+        // Show before the hide's fade finishes: the hide's completion must not hide it.
+        controller.setChromeHidden(true)
+        controller.setChromeHidden(false)
+        settle()
+        XCTAssertFalse(controller.view.isHidden)
+        XCTAssertEqual(controller.view.alpha, 1)
+
+        // Hide, show, hide: the view ends hidden, from the last hide only.
+        controller.setChromeHidden(true)
+        controller.setChromeHidden(false)
+        controller.setChromeHidden(true)
+        settle()
+        XCTAssertTrue(controller.view.isHidden)
+        XCTAssertEqual(controller.view.alpha, 0)
+    }
 }

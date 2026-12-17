@@ -35,6 +35,8 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
     private var lastInsets: [String: Double] = [:]
     /// Set by `setChromeHidden`; the view itself stays visible while fading out.
     private(set) var chromeHidden = false
+    /// Bumped on every visibility change, so a finished fade from an older request is ignored.
+    private var chromeGeneration = 0
     private weak var scrollView: UIScrollView?
     var onSelect: ((String) -> Void)?
     var onClick: ((String) -> Void)?
@@ -103,8 +105,13 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
         }
         tabs.customizableViewControllers = []
         tabs.view.tintColor = args.tint.flatMap(ColorUtil.from(hex:))
-        // Fall back to the first tab when the requested or previous id is gone.
-        if !select(id: args.selectedId ?? oldSelection ?? ids[0]) { select(id: ids[0]) }
+        // Fall back to the first tab when the requested or previous id is gone, and
+        // report it: JS still holds the removed id otherwise.
+        let wanted = args.selectedId ?? oldSelection
+        if !select(id: wanted ?? ids[0]) {
+            select(id: ids[0])
+            if wanted != nil { onSelect?(ids[0]) }
+        }
         refreshButtons()
         view.setNeedsLayout()
     }
@@ -224,10 +231,15 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
     func setChromeHidden(_ hidden: Bool, animated: Bool = true) {
         guard chromeHidden != hidden else { return }
         chromeHidden = hidden
+        chromeGeneration += 1
+        let generation = chromeGeneration
         if !hidden { view.isHidden = false }
         let fade = { self.view.alpha = hidden ? 0 : 1 }
-        // A show that starts mid-fade must not be undone by the hide's completion.
-        let finish = { (_: Bool) in if self.chromeHidden { self.view.isHidden = true } }
+        // Only the latest request may hide the view: an older hide's completion can land
+        // after a show, or in the middle of a newer hide's fade.
+        let finish = { (_: Bool) in
+            if self.chromeGeneration == generation { self.view.isHidden = true }
+        }
         if animated {
             UIView.animate(withDuration: 0.25, animations: fade, completion: hidden ? finish : nil)
         } else {
