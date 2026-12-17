@@ -3,11 +3,13 @@
   import {
     getTabBarInsets,
     onTabSelected,
+    onTabBarLayoutChanged,
+    onComponentEvent,
     isGlassSupported,
     setWindowGlass,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import TabBarHtml from './lib/TabBarHtml.svelte';
-  import { pg, tabs, applyTabBar } from './lib/playground.svelte.js';
+  import { pg, tabs, applyTabBar, isMobile } from './lib/playground.svelte.js';
   import Home from './lib/pages/Home.svelte';
   import Gallery from './lib/pages/Gallery.svelte';
   import Profile from './lib/pages/Profile.svelte';
@@ -27,8 +29,18 @@
   // track its reactive reads and re-run the whole init on every change,
   // stacking duplicate tabSelected listeners.
   onMount(async () => {
+    if (isMobile) {
+      // Subscribe before configuring: adaptive layout reports its insets on
+      // the first layout pass.
+      await onTabBarLayoutChanged((insets) => (pg.insets = insets)).catch(() => {});
+      await onComponentEvent((e) => {
+        if (!e.id.startsWith('nav-')) return;
+        pg.navEvent = e.event === 'select' ? `${e.id} → ${e.detail}` : `${e.id} ${e.event}`;
+      }).catch(() => {});
+    }
     try {
-      // iOS: native Liquid Glass UITabBar; macOS: NSSegmentedControl in a
+      // iOS: native Liquid Glass UITabBar; Android: Material 3 navigation bar;
+      // macOS: NSSegmentedControl in a
       // floating glass capsule. Windows/Linux reject with "unsupported on
       // this platform" — the documented signal to use the HTML bar instead.
       await applyTabBar(selected);
@@ -52,6 +64,21 @@
   });
 
   const Page = $derived(pages[selected]);
+
+  // Adaptive layout: pad by the insets system navigation takes (tabs at the
+  // bottom, or a side rail), never less than the safe area.
+  const padding = $derived.by(() => {
+    if (nativeBar && pg.layout === 'adaptive') {
+      const { top, right, bottom, left } = pg.insets;
+      return [
+        `max(${top + 16}px, calc(24px + env(safe-area-inset-top)))`,
+        `max(${right + 20}px, 20px)`,
+        `max(${bottom}px, env(safe-area-inset-bottom))`,
+        `max(${left + 20}px, 20px)`,
+      ].join(' ');
+    }
+    return null;
+  });
 </script>
 
 {#if pg.background}
@@ -60,7 +87,13 @@
   <div class="photo-bg" style:background-image={`url(${pg.background})`}></div>
 {/if}
 
-<main style:padding-bottom={nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}>
+<main
+  style:padding={padding}
+  style:padding-bottom={padding ? null : nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}
+>
+  {#if pg.navEvent}
+    <div class="card"><p class="muted">Navigation bar: {pg.navEvent}</p></div>
+  {/if}
   <Page {glass} {nativeBar} {selected} />
 </main>
 

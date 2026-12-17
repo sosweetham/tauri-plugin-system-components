@@ -14,6 +14,11 @@ enum ProgressComponent: ComponentBuilder {
         if let tint = props?.tint.flatMap(ColorUtil.from(hex:)) {
             control.progressTintColor = tint
         }
+        if props?.width == nil {
+            // UIProgressView has no intrinsic width: without one it collapses to a
+            // sliver (and so does its glass capsule). Same default as the slider.
+            control.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        }
         return control
     }
 

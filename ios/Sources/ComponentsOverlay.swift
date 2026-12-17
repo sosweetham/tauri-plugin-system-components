@@ -41,6 +41,9 @@ final class ScrollPin {
     /// sticky, the view stops sticking once its bottom reaches it.
     var stickyBottom: CGFloat?
     var observations: [NSKeyValueObservation] = []
+    /// Bottom edge, in window points, of the native chrome covering the top of the
+    /// screen (status bar, adaptive navigation bar). Sticky pins stay below it.
+    var topChrome: () -> CGFloat = { 0 }
 
     init(view: UIView, scrollView: UIScrollView, props: ComponentPropsArgs?) {
         self.view = view
@@ -75,7 +78,10 @@ final class ScrollPin {
         let zoom = scrollView.zoomScale
         var top = y
         if let stickyTop {
-            let visibleTop = (scrollView.contentOffset.y + scrollView.adjustedContentInset.top) / zoom
+            // Below the content inset and below any native chrome over the webview.
+            let chrome = topChrome() - (scrollView.window.map { scrollView.convert(CGPoint.zero, to: $0).y } ?? 0)
+            let covered = max(scrollView.adjustedContentInset.top, chrome)
+            let visibleTop = (scrollView.contentOffset.y + covered) / zoom
             top = max(top, visibleTop + stickyTop)
             if let stickyBottom { top = max(y, min(top, stickyBottom - height)) }
         }
@@ -90,9 +96,24 @@ final class ScrollPin {
     }
 }
 
+/// A glass capsule whose corner radius never exceeds half its height: a fixed
+/// radius larger than that draws pointed, lens-shaped ends on short capsules.
+final class GlassCapsuleView: UIVisualEffectView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerCurve = .continuous
+        layer.cornerRadius = min(24, bounds.height / 2)
+    }
+}
+
 final class ComponentsOverlayController: UIViewController {
     private var components: [String: (container: UIView, control: UIView, kind: String)] = [:]
     private var pins: [String: ScrollPin] = [:]
+    /// See `ScrollPin.topChrome`. Set by the plugin.
+    var topChrome: () -> CGFloat = { 0 }
+
+    /// Re-place sticky pins after the top chrome changes without a scroll.
+    func refreshPins() { pins.values.forEach { $0.apply() } }
     private weak var webViewRef: WKWebView?
     /// (id, event, on, value, detail)
     var onEvent: ((String, String, Bool?, Double?, String?) -> Void)?
@@ -124,6 +145,7 @@ final class ComponentsOverlayController: UIViewController {
                 scrollView.addSubview(container)
             }
             let pin = ScrollPin(view: container, scrollView: scrollView, props: props)
+            pin.topChrome = { [weak self] in self?.topChrome() ?? 0 }
             pin.observe()
             pin.apply()
             pins[args.id] = pin
@@ -246,16 +268,21 @@ final class ComponentsOverlayController: UIViewController {
         #else
         effect = UIBlurEffect(style: .systemMaterial)
         #endif
-        let capsule = UIVisualEffectView(effect: effect)
+        let capsule = GlassCapsuleView(effect: effect)
         capsule.clipsToBounds = true
-        capsule.layer.cornerRadius = 24
         control.translatesAutoresizingMaskIntoConstraints = false
         capsule.contentView.addSubview(control)
+        // Thin controls (a progress bar is ~4 pt) are centred in a capsule at least
+        // 44 pt tall, so every glass capsule has the same rounded ends.
+        let fit = control.topAnchor.constraint(equalTo: capsule.contentView.topAnchor, constant: 10)
+        fit.priority = .defaultHigh
         NSLayoutConstraint.activate([
             control.leadingAnchor.constraint(equalTo: capsule.contentView.leadingAnchor, constant: 14),
             control.trailingAnchor.constraint(equalTo: capsule.contentView.trailingAnchor, constant: -14),
-            control.topAnchor.constraint(equalTo: capsule.contentView.topAnchor, constant: 10),
-            control.bottomAnchor.constraint(equalTo: capsule.contentView.bottomAnchor, constant: -10),
+            control.centerYAnchor.constraint(equalTo: capsule.contentView.centerYAnchor),
+            control.topAnchor.constraint(greaterThanOrEqualTo: capsule.contentView.topAnchor, constant: 10),
+            fit,
+            capsule.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
         return capsule
     }

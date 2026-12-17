@@ -1,6 +1,6 @@
 # tauri-plugin-system-components
 
-Native **system UI components** for [Tauri 2](https://tauri.app) apps — real UIKit/AppKit controls over the webview, including Apple's Liquid Glass material on iOS 26 / macOS 26:
+Native **system UI components** for [Tauri 2](https://tauri.app) apps — real UIKit/AppKit/Jetpack Compose controls over the webview, including Apple's Liquid Glass material on iOS 26 / macOS 26:
 
 - **iOS — native bottom tab bar.** A real UIKit `UITabBar` floated over the
   webview. Built with Xcode 26 against the iOS 26 SDK, it adopts Liquid Glass
@@ -10,6 +10,13 @@ Native **system UI components** for [Tauri 2](https://tauri.app) apps — real U
   a `WKWebView`). Tab taps are delivered to JS as `tabSelected` events so the
   web app drives its own page switching. On pre-26 devices the same bar
   renders the classic translucent look.
+- **Android — native bottom tab bar.** The same `configureTabBar` API draws a
+  Material 3 navigation bar with Jetpack Compose in a layer above the
+  webview. Android has no Liquid Glass, so "glass" renders as a translucent
+  Material surface with a subtle border and capsule shapes. Tab taps arrive
+  as the same `tabSelected` events, and badges, show/hide and the adaptive
+  layout (bottom bar on phones, navigation rail on wide windows) work as on
+  iOS.
 - **macOS — native floating tab bar.** The same `configureTabBar` API mounts
   an `NSSegmentedControl` (the control `NSTabViewController` uses for
   toolbar-style tabs, with SF Symbol icons) inside a floating
@@ -21,10 +28,11 @@ Native **system UI components** for [Tauri 2](https://tauri.app) apps — real U
   fallback on older systems. The class is resolved dynamically at runtime, so
   the plugin builds and runs against older SDKs/systems.
 
-- **Native overlay components** on both platforms via one generic API:
+- **Native overlay components** on iOS, Android and macOS via one generic API:
   `createComponent({ id, kind, props, anchor, dx, dy })` with kinds
   `switch` (UISwitch/NSSwitch), `button` (glass `UIButton.Configuration`
-  on iOS 26 / NSButton), `slider`, `progress`, and `image`. Components float
+  on iOS 26 / NSButton / Material 3 on Android), `slider`, `progress`, and
+  `image`. Components float
   over the webview anchored to a corner/center, optionally inside a glass
   capsule (`props.glass: true`). Interaction arrives via
   `onComponentEvent(({ id, event, on, value }) => …)`; state updates go
@@ -34,9 +42,12 @@ Native **system UI components** for [Tauri 2](https://tauri.app) apps — real U
   with `circular: true` for the avatar treatment — e.g. a user avatar as
   the profile tab icon, rendered by the real native bar.
 
-Windows, Linux, and Android are graceful stubs: the commands reject with
+Windows and Linux are graceful stubs: the commands reject with
 `unsupported on this platform`, which is the documented signal to fall back
-to an HTML UI (see the example app). Tab badges (`setBadge`) are iOS-only —
+to an HTML UI (see the example app). Android implements tab bars (overlay and
+adaptive), navigation-bar buttons with menus, overlay components and sheets
+with Jetpack Compose (Material 3); event names and payloads match iOS. Tab
+badges (`setBadge`) work on iOS and Android, not macOS —
 `NSSegmentedControl` has no badge concept.
 
 ## Install
@@ -62,6 +73,24 @@ tauri::Builder::default()
 pnpm add @sosweetham/tauri-plugin-system-components-api
 ```
 
+### Android requirements
+
+The Android side is built with Jetpack Compose (Material 3, Compose BOM
+2025.08), which needs a reasonably current Gradle setup in the app's generated
+project (`src-tauri/gen/android`). Projects from Tauri's current Android
+template already meet these; older ones fail at build time otherwise.
+
+- **Kotlin Gradle plugin >= 2.0** in `src-tauri/gen/android/build.gradle.kts`
+  (the plugin stops the build with a message if it is older).
+- **compileSdk >= 35** for the app module (Compose 1.9 and androidx.core
+  1.15 declare `minCompileSdk = 35`; `checkDebugAarMetadata` fails below it).
+- **Android Gradle Plugin >= 8.6**.
+- `google()` and `mavenCentral()` in the project's repositories.
+- The Compose compiler is matched to the app's Kotlin Gradle plugin version.
+  If the Kotlin compiler runs a different version than the Gradle plugin, set
+  it in `src-tauri/gen/android/gradle.properties`:
+  `systemComponents.composeCompilerVersion=<kotlin version>`.
+
 ## Usage
 
 ```ts
@@ -74,7 +103,7 @@ import {
 } from '@sosweetham/tauri-plugin-system-components-api';
 
 try {
-  // Native Liquid Glass tab bar (iOS UITabBar / macOS glass capsule).
+  // Native tab bar (iOS UITabBar / Android Material 3 / macOS glass capsule).
   await configureTabBar({
     items: [
       { id: 'home', title: 'Home', sfSymbol: 'house.fill' },
@@ -88,7 +117,7 @@ try {
   const { bottom } = await getTabBarInsets();
   await onTabSelected(({ id }) => router.goto(id));
 } catch {
-  // Not iOS. On macOS, put glass behind the (transparent) webview instead:
+  // Windows/Linux reject. On macOS, put glass behind the (transparent) webview instead:
   const { supported, fallback } = await isGlassSupported();
   await setWindowGlass({}).catch(() => {/* Windows/Linux */});
 }
@@ -120,9 +149,9 @@ await updateComponent('wifi', { on: false });
 await removeComponent('me');
 ```
 
-Segmented control (iOS), scrolling with the page. With the `document` anchor
-the view lives inside the webview's scroll view, so it moves with the content
-natively; `stickyTop` pins it like `position: sticky`, and `stickyBottom`
+Segmented control (iOS and Android), scrolling with the page. With the `document` anchor
+the view moves with the content natively (inside the webview's scroll view
+on iOS; tracked from the WebView's scroll position on Android); `stickyTop` pins it like `position: sticky`, and `stickyBottom`
 releases it at the end of its containing block. Keep an invisible DOM
 placeholder that holds the space and carries the sticky CSS:
 
@@ -179,13 +208,13 @@ when `title` is empty.
 
 Other commands: `removeTabBar`, `showTabBar`, `hideTabBar`,
 `selectTab(id)` (no event, mirrors AppKit/UIKit), `setBadge(id, value?)`
-(iOS-only), `clearWindowGlass`.
+(iOS and Android), `clearWindowGlass`.
 
 `onTabSelected` subscribes to both transports under the hood — the mobile
-plugin event channel on iOS and the `system-components://tab-selected` Tauri event
+plugin event channel on iOS and Android, and the `system-components://tab-selected` Tauri event
 on macOS — so app code is identical everywhere.
 
-## Adaptive iOS navigation (including iPhone Duo)
+## Adaptive navigation (iOS, including iPhone Duo, and Android)
 
 The tab bar has an opt-in UIKit-managed layout. The default `overlay` layout is
 unchanged. Use `layout: 'adaptive'` to let `UITabBarController` and
@@ -265,7 +294,10 @@ Adaptive mode supports one to five uniquely identified tabs. The legacy floating
 `accessory` is rejected in this mode; use a navigation button for account/actions.
 Show/hide commands hide the adaptive chrome together (tabs and navigation actions),
 so HTML modal sheets can cover the screen. Other component types remain ordinary
-overlays. The new layout is iOS-only; macOS keeps its existing tab implementation.
+overlays. The adaptive layout runs on iOS and Android; macOS keeps its existing
+tab implementation. On Android it is a Material 3 `NavigationBar` on compact
+widths and a `NavigationRail` from 600dp, with navigation buttons in a row
+along the top; menus open as Material dropdown menus.
 The Duo vertical-bar presentation requires the iOS 27.1 SDK/runtime or later;
 UIKit provides its regular navigation on earlier devices.
 
@@ -305,7 +337,7 @@ xcodebuild test -scheme tauri-plugin-system-components -destination 'platform=iO
 
 `examples/tauri-app` is a Svelte 5 + Vite app with an animated gradient
 background (so the refraction is obvious), four pages switched by in-app
-state, the native bar on iOS, and an HTML fallback bar + window glass on
+state, the native bar on iOS and Android, and an HTML fallback bar + window glass on
 desktop.
 
 ```bash
@@ -313,4 +345,5 @@ cd examples/tauri-app
 pnpm install
 pnpm tauri dev                      # macOS: HTML bar + window glass
 pnpm tauri ios dev "iPhone 17 Pro"  # iOS 26 simulator: Liquid Glass bar
+pnpm tauri android dev              # Android: Material 3 bar
 ```

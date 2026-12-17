@@ -453,6 +453,7 @@ class SystemComponentsPlugin: Plugin {
             self?.trigger("componentEvent", data: ["id": id, "event": "select", "detail": item])
         }
         controller.onLayout = { [weak self] insets in
+            self?.componentsOverlay?.refreshPins()
             var data: JSObject = [:]
             for (edge, value) in insets { data[edge] = value }
             self?.trigger("tabBarLayoutChanged", data: data)
@@ -505,6 +506,10 @@ class SystemComponentsPlugin: Plugin {
             overlay.view.bottomAnchor.constraint(equalTo: host.view.bottomAnchor),
         ])
         overlay.didMove(toParent: host)
+        overlay.topChrome = { [weak self] in
+            let safe = self?.webView?.window?.safeAreaInsets.top ?? 0
+            return max(safe, self?.adaptive?.topInset ?? 0)
+        }
         self.componentsOverlay = overlay
         return overlay
     }

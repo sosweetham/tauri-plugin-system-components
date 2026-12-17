@@ -3,7 +3,11 @@
  * properties, plus the single place that (re)configures the native tab bar
  * from them.
  */
-import { configureTabBar } from '@sosweetham/tauri-plugin-system-components-api';
+import {
+  configureTabBar,
+  createComponent,
+  removeComponent,
+} from '@sosweetham/tauri-plugin-system-components-api';
 import { makeAvatar } from './avatar.js';
 
 export const pg = $state({
@@ -13,7 +17,23 @@ export const pg = $state({
   background: null,
   /** hex accent for the native tab bar; '' → system default */
   tabTint: '',
+  /** mobile tab layout: 'overlay' (floating bar) or 'adaptive' (system-managed) */
+  layout: 'overlay',
+  /** insets taken by adaptive navigation, from onTabBarLayoutChanged */
+  insets: { top: 0, right: 0, bottom: 0, left: 0 },
+  /** last navigation-bar button event, shown at the top of the page */
+  navEvent: '',
 });
+
+export const isIOS =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1);
+
+export const isAndroid = /Android/.test(navigator.userAgent);
+
+/** Segmented controls, the document anchor and adaptive navigation run on
+ * iOS and Android; desktop builds keep the simpler demo. */
+export const isMobile = isIOS || isAndroid;
 
 export const tabs = [
   { id: 'home', title: 'Home', sfSymbol: 'house.fill', icon: '⌂' },
@@ -38,6 +58,40 @@ export async function applyTabBar(selectedId) {
     ),
     selectedId,
     tint: pg.tabTint || undefined,
+    layout: pg.layout,
+  });
+}
+
+const NAV_BUTTONS = ['nav-refresh', 'nav-more'];
+
+/** Switches between the floating overlay bar and adaptive system navigation.
+ * Adaptive mode also puts two buttons in the system navigation bar: a plain
+ * button (click events) and one with a native menu (select events). */
+export async function setLayout(layout, selectedId) {
+  for (const id of NAV_BUTTONS) await removeComponent(id).catch(() => {});
+  pg.layout = layout;
+  if (layout === 'overlay') pg.insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  await applyTabBar(selectedId);
+  if (layout !== 'adaptive') return;
+  await createComponent({
+    id: 'nav-refresh',
+    kind: 'button',
+    navigation: 'leading',
+    props: { label: 'Refresh', sfSymbol: 'arrow.clockwise' },
+  });
+  await createComponent({
+    id: 'nav-more',
+    kind: 'button',
+    navigation: 'trailing',
+    props: {
+      label: 'More',
+      sfSymbol: 'ellipsis.circle',
+      menu: [
+        { id: 'sort-name', title: 'Sort by name', sfSymbol: 'textformat' },
+        { id: 'sort-date', title: 'Sort by date', subtitle: 'Newest first', sfSymbol: 'calendar' },
+        { id: 'delete', title: 'Delete all', sfSymbol: 'trash', destructive: true },
+      ],
+    },
   });
 }
 

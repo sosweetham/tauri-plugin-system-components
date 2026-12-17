@@ -17,6 +17,8 @@
     applyTabBar,
     currentAvatar,
     readFileAsDataUrl,
+    setLayout,
+    isMobile,
   } from '../playground.svelte.js';
 
   let { glass = null, nativeBar = false, selected = 'settings' } = $props();
@@ -198,6 +200,29 @@
   </div>
 {/if}
 
+{#if nativeBar && isMobile}
+  <div class="card">
+    <h2>Adaptive navigation (iOS, Android)</h2>
+    <p class="muted">
+      <code>layout: 'adaptive'</code> hands the tabs to the system: a bottom bar on
+      phones, a side rail where the system uses one. It also adds a Refresh
+      button and a More menu to the system navigation bar. The page padding
+      follows <code>onTabBarLayoutChanged</code>.
+    </p>
+    <p class="muted">
+      layout: {pg.layout} · insets: top {Math.round(pg.insets.top)}, bottom
+      {Math.round(pg.insets.bottom)}, left {Math.round(pg.insets.left)}, right
+      {Math.round(pg.insets.right)}
+    </p>
+    <button
+      onclick={() =>
+        run('layout', () => setLayout(pg.layout === 'adaptive' ? 'overlay' : 'adaptive', selected))}
+    >
+      {pg.layout === 'adaptive' ? 'Back to overlay bar' : 'Switch to adaptive'}
+    </button>
+  </div>
+{/if}
+
 {#if nativeBar}
   <div class="card">
     <h2>Native components</h2>
@@ -219,10 +244,10 @@
   <div class="card">
     <h2>Native tab bar</h2>
     <button onclick={() => run('setBadge', () => setBadge('gallery', '3'))}>
-      Badge Gallery (iOS)
+      Badge Gallery (mobile)
     </button>
     <button onclick={() => run('clearBadge', () => setBadge('gallery'))}>
-      Clear badge (iOS)
+      Clear badge (mobile)
     </button>
     <button
       onclick={() =>
