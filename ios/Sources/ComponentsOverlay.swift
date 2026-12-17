@@ -90,6 +90,16 @@ final class ScrollPin {
     }
 }
 
+/// A glass capsule whose corner radius never exceeds half its height: a fixed
+/// radius larger than that draws pointed, lens-shaped ends on short capsules.
+final class GlassCapsuleView: UIVisualEffectView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerCurve = .continuous
+        layer.cornerRadius = min(24, bounds.height / 2)
+    }
+}
+
 final class ComponentsOverlayController: UIViewController {
     private var components: [String: (container: UIView, control: UIView, kind: String)] = [:]
     private var pins: [String: ScrollPin] = [:]
@@ -246,16 +256,21 @@ final class ComponentsOverlayController: UIViewController {
         #else
         effect = UIBlurEffect(style: .systemMaterial)
         #endif
-        let capsule = UIVisualEffectView(effect: effect)
+        let capsule = GlassCapsuleView(effect: effect)
         capsule.clipsToBounds = true
-        capsule.layer.cornerRadius = 24
         control.translatesAutoresizingMaskIntoConstraints = false
         capsule.contentView.addSubview(control)
+        // Thin controls (a progress bar is ~4 pt) are centred in a capsule at least
+        // 44 pt tall, so every glass capsule has the same rounded ends.
+        let fit = control.topAnchor.constraint(equalTo: capsule.contentView.topAnchor, constant: 10)
+        fit.priority = .defaultHigh
         NSLayoutConstraint.activate([
             control.leadingAnchor.constraint(equalTo: capsule.contentView.leadingAnchor, constant: 14),
             control.trailingAnchor.constraint(equalTo: capsule.contentView.trailingAnchor, constant: -14),
-            control.topAnchor.constraint(equalTo: capsule.contentView.topAnchor, constant: 10),
-            control.bottomAnchor.constraint(equalTo: capsule.contentView.bottomAnchor, constant: -10),
+            control.centerYAnchor.constraint(equalTo: capsule.contentView.centerYAnchor),
+            control.topAnchor.constraint(greaterThanOrEqualTo: capsule.contentView.topAnchor, constant: 10),
+            fit,
+            capsule.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
         return capsule
     }
