@@ -166,7 +166,7 @@ export interface MenuItem {
   id: string;
   title: string;
   sfSymbol?: string;
-  /** Secondary line under the title. */
+  /** Secondary line under the title (iOS 16+; ignored below). */
   subtitle?: string;
   /** Red, destructive styling; grouped in its own section at the bottom. */
   destructive?: boolean;
@@ -175,7 +175,8 @@ export interface MenuItem {
 export interface CreateComponentOptions {
   /** iOS adaptive layout only: place a button in the system navigation bar.
    * Set props.label for VoiceOver; an image/symbol hides the visible title.
-   * Clicks use the usual component event. Anchor/dx/dy are ignored. */
+   * Clicks use the usual component event. Anchor/dx/dy are ignored.
+   * Top-level components only: iOS rejects it on `children`. */
   navigation?: 'leading' | 'trailing';
   /** Stable identifier, reported back in component events. */
   id: string;
@@ -200,13 +201,15 @@ export interface CreateComponentOptions {
 
 export interface ComponentEvent {
   id: string;
-  /** `click` (button), `change` (switch/slider), or `select` (tab bar). */
+  /** `click` (button), `change` (switch/slider), or `select` (tab bar,
+   * navigation-button menu). */
   event: 'click' | 'change' | 'select';
   /** Switch state, on `change` events from switches. */
   on?: boolean;
   /** Slider value, on `change` events from sliders. */
   value?: number;
-  /** The chosen tab id (`tabBar`) or menu item id (navigation button) on `select` events. */
+  /** On `select` events: the chosen tab id (`tabBar`) or menu item id
+   * (navigation button). */
   detail?: string;
 }
 
@@ -539,8 +542,8 @@ export async function removeComponent(id: string): Promise<void> {
 }
 
 /**
- * Listens for interaction with native components: button `click`s and
- * switch/slider `change`s. Same dual-transport mechanism as
+ * Listens for interaction with native components: button `click`s,
+ * switch/slider `change`s and navigation-button menu `select`s. Same dual-transport mechanism as
  * {@link onTabSelected}.
  */
 export async function onComponentEvent(

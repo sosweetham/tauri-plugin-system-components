@@ -130,7 +130,7 @@ on macOS — so app code is identical everywhere.
 
 ## Adaptive iOS navigation (including iPhone Duo)
 
-This fork adds an opt-in UIKit-managed layout. The default `overlay` layout is
+The tab bar has an opt-in UIKit-managed layout. The default `overlay` layout is
 unchanged. Use `layout: 'adaptive'` to let `UITabBarController` and
 `UINavigationController` place tabs and actions: standard labeled tabs on regular
 iPhones, and the system vertical rail alongside the status area on Duo. Placement
@@ -171,8 +171,9 @@ Reserve the reported insets on the page instead of keeping a fixed bottom-tab
 padding. They **include** the status/safe area; combine them with CSS using
 `max(env(safe-area-inset-right), var(--native-right, 0px))`, and the equivalent
 for each other edge, rather than adding them. Updates arrive after layout,
-including rotation and navigation button changes. `getTabBarInsets().bottom`
-remains available; side-rail layouts require the four-edge event.
+including rotation, navigation button changes and show/hide (hidden chrome
+reports zero on every edge). `getTabBarInsets().bottom` remains available;
+side-rail layouts require the four-edge event.
 
 Navigation buttons support `navigation: 'leading' | 'trailing'`, with the same
 click events, update/remove commands, symbols, bitmap images, tint, and accessible
@@ -180,6 +181,28 @@ labels as other components. UIKit controls their placement. The SPA still owns
 route history and the back callback; this does not synthesize a native page stack
 or native interactive-pop transitions. The overlay passes content touches through
 to the existing webview, preserving its scrolling and back/forward gestures.
+Only top-level components can take `navigation`; it is rejected on `children`.
+
+A navigation button with `props.menu` opens a native menu (a Liquid Glass popover
+on iOS 26) instead of reporting `click`. The choice arrives as a `select` event
+whose `detail` is the item id. Destructive items are grouped at the bottom, and
+`updateComponent(id, { menu: [] })` turns the button back into a plain one.
+
+```ts
+await createComponent({
+  id: 'more', kind: 'button', navigation: 'trailing',
+  props: {
+    label: 'More', sfSymbol: 'ellipsis.circle',
+    menu: [
+      { id: 'share', title: 'Share', sfSymbol: 'square.and.arrow.up' },
+      { id: 'delete', title: 'Delete', sfSymbol: 'trash', destructive: true },
+    ],
+  },
+});
+await onComponentEvent(({ id, event, detail }) => {
+  if (id === 'more' && event === 'select') console.log('chose', detail);
+});
+```
 
 Adaptive mode supports one to five uniquely identified tabs. The legacy floating
 `accessory` is rejected in this mode; use a navigation button for account/actions.
