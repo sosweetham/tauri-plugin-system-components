@@ -1,3 +1,7 @@
+<script module>
+  let mounts = 0;
+</script>
+
 <script>
   import { onMount, onDestroy } from 'svelte';
   import {
@@ -34,7 +38,9 @@
   // sticks below the top like `position: sticky`, and stops at the end of the
   // section. Elsewhere, the HTML buttons below stand in for it.
   const native = isMobile && nativeBar;
-  const ID = 'gallery-filter';
+  // A fresh id per mount: a late cleanup from an earlier mount can't remove
+  // the control a quick remount just created.
+  const ID = `gallery-filter-${++mounts}`;
 
   /** @type {HTMLElement} */ let slot;
   /** @type {HTMLElement} */ let section;

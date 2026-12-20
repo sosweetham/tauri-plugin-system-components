@@ -141,7 +141,7 @@ private object BasicButtonRenderer : ComponentRenderer {
         if (circular && bitmap != null) {
             Image(
                 bitmap = bitmap,
-                contentDescription = props.label,
+                contentDescription = props.label?.takeIf { it.isNotEmpty() } ?: props.sfSymbol ?: state.id,
                 contentScale = ContentScale.Crop,
                 modifier = named
                     .basicSquareFallback(props.width, props.height, 50.dp)

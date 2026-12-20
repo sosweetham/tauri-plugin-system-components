@@ -36,7 +36,7 @@ android {
     // Compose BOM 2025.08 (Compose 1.9) and androidx.core 1.15 require
     // compileSdk >= 35 here AND in the consuming app (their AAR metadata sets
     // minCompileSdk = 35, enforced by the app's checkDebugAarMetadata), and
-    // Compose 1.9 needs Android Gradle Plugin >= 8.6 in the app.
+    // Compose 1.9 needs Android Gradle Plugin >= 8.8.2 in the app (its lint checks).
     compileSdk = 36
 
     defaultConfig {

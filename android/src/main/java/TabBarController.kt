@@ -318,6 +318,7 @@ internal class TabBarController(
         adaptiveBarTopPx = null
         railLeftPx = null
         railRightPx = null
+        navRowBottomPx = null
     }
 
     /**
