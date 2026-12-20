@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -131,6 +132,9 @@ internal class TabBarController(
 
     /** Adaptive navigation-bar buttons, in creation order. */
     private val buttons = mutableStateListOf<ComponentState>()
+
+    /** Bottom of the navigation-buttons row in window px, while it is shown. */
+    private var navRowBottomPx: Int? = null
 
     // ------------------------------------------------------------ measurements (px, layer coordinates)
 
@@ -260,7 +264,9 @@ internal class TabBarController(
      * buttons), 0 for the overlay layout or while hidden. */
     fun topInsetPx(): Int {
         if (!isAdaptive || barHidden) return 0
-        return ((lastInsets?.top ?: 0.0) * host.density).toInt()
+        val status = ((lastInsets?.top ?: 0.0) * host.density).toInt()
+        val row = navRowBottomPx.takeIf { buttons.isNotEmpty() } ?: 0
+        return maxOf(status, row)
     }
 
     /** Height in CSS px the bar covers at the bottom (incl. the nav-bar inset), 0 when hidden. */
@@ -684,6 +690,7 @@ internal class TabBarController(
         val trailing = buttons.filter { it.navigation != "leading" }
         Row(
             modifier = modifier
+                .onGloballyPositioned { navRowBottomPx = (it.positionInWindow().y + it.size.height).toInt() }
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

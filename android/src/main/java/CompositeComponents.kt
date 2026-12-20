@@ -412,7 +412,9 @@ private object SegmentedRenderer : ComponentRenderer {
                     if (current != null || explicit != null) emit = shown
                 }
             }
-            if (explicit != null) shown = explicit.takeIf { it in ids }
+            // An explicit id applies only when it exists: otherwise keep what was just
+            // shown (the fallback above), so the display matches any emitted select.
+            if (explicit != null && explicit in ids) shown = explicit
         }
         val finalShown = shown
         val finalEmit = emit

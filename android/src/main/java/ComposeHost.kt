@@ -526,8 +526,25 @@ internal class OverlayHost(private val activity: Activity) {
      * Make the WebView transparent so `below` layers show through unpainted
      * page regions (the page itself must not paint an opaque background).
      */
+    /** The WebView's background before the first `below` layer, restored with the last. */
+    private var savedWebViewBackground: android.graphics.drawable.Drawable? = null
+    private var webViewMadeTransparent = false
+
     fun makeWebViewTransparent() {
-        webView?.setBackgroundColor(AndroidColor.TRANSPARENT)
+        val wv = webView ?: return
+        if (!webViewMadeTransparent) {
+            savedWebViewBackground = wv.background
+            webViewMadeTransparent = true
+        }
+        wv.setBackgroundColor(AndroidColor.TRANSPARENT)
+    }
+
+    /** Undoes [makeWebViewTransparent] once no `below` component remains. */
+    fun restoreWebViewBackground() {
+        if (!webViewMadeTransparent) return
+        webView?.background = savedWebViewBackground
+        savedWebViewBackground = null
+        webViewMadeTransparent = false
     }
 
     fun pxToCss(px: Float): Double = (px / density).toDouble()
@@ -669,6 +686,8 @@ internal fun decodeBitmap(src: String?, maxBytes: Int = MAX_IMAGE_BYTES): Bitmap
     if (src.isNullOrBlank()) return null
     return try {
         val base64 = if (src.startsWith("data:") || src.contains(",")) src.substringAfter(",") else src
+        // Base64 decodes to ~3/4 of its length: refuse oversized input before allocating.
+        if (base64.length.toLong() * 3 / 4 > maxBytes) return null
         val bytes = Base64.decode(base64, Base64.DEFAULT)
         if (bytes.size > maxBytes) return null
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)

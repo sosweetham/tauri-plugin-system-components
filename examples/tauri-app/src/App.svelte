@@ -65,19 +65,21 @@
 
   const Page = $derived(pages[selected]);
 
-  // Adaptive layout: pad by the insets system navigation takes (tabs at the
-  // bottom, or a side rail), never less than the safe area.
-  const padding = $derived.by(() => {
+  // One inline style string, so switching layouts rewrites the whole padding
+  // instead of removing longhands. Adaptive layout: pad by the insets system
+  // navigation takes (tabs at the bottom, or a side rail), never less than the
+  // safe area (the insets are zero while the chrome is hidden).
+  const mainStyle = $derived.by(() => {
     if (nativeBar && pg.layout === 'adaptive') {
       const { top, right, bottom, left } = pg.insets;
-      return [
+      return `padding: ${[
         `max(${top + 16}px, calc(24px + env(safe-area-inset-top)))`,
-        `max(${right + 20}px, 20px)`,
+        `max(${right + 20}px, calc(20px + env(safe-area-inset-right)))`,
         `max(${bottom}px, env(safe-area-inset-bottom))`,
-        `max(${left + 20}px, 20px)`,
-      ].join(' ');
+        `max(${left + 20}px, calc(20px + env(safe-area-inset-left)))`,
+      ].join(' ')}`;
     }
-    return null;
+    return `padding-bottom: ${nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}`;
   });
 </script>
 
@@ -87,14 +89,14 @@
   <div class="photo-bg" style:background-image={`url(${pg.background})`}></div>
 {/if}
 
-<main
-  style:padding={padding}
-  style:padding-bottom={padding ? null : nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}
->
+<main style={mainStyle}>
   {#if pg.navEvent}
     <div class="card"><p class="muted">Navigation bar: {pg.navEvent}</p></div>
   {/if}
-  <Page {glass} {nativeBar} {selected} />
+  <!-- Remount when the native bar comes up, so pages pick their native path. -->
+  {#key nativeBar}
+    <Page {glass} {nativeBar} {selected} />
+  {/key}
 </main>
 
 {#if !nativeBar}

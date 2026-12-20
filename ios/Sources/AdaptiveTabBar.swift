@@ -260,9 +260,18 @@ final class AdaptiveTabBarController: UIViewController, UITabBarControllerDelega
 
     var bottomInset: CGFloat { CGFloat(currentInsets["bottom"] ?? 0) }
 
-    /// The last published top inset (status area plus navigation buttons), without
-    /// forcing a layout; 0 while the chrome is hidden.
-    var topInset: CGFloat { CGFloat(lastInsets["top"] ?? 0) }
+    /// The top chrome for sticky `document` pins: the published top inset (status
+    /// area), or the bottom of the navigation bar while it shows buttons. Unlike
+    /// the published insets, this counts the navigation bar: a sticky pin should
+    /// sit below the buttons, while page padding should not. 0 while hidden.
+    var topInset: CGFloat {
+        guard !chromeHidden else { return 0 }
+        var top = CGFloat(lastInsets["top"] ?? 0)
+        if let nav = tabs.selectedViewController as? UINavigationController, !nav.isNavigationBarHidden {
+            top = max(top, nav.navigationBar.convert(nav.navigationBar.bounds, to: view).maxY)
+        }
+        return top
+    }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         refreshButtons()

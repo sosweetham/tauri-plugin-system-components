@@ -79,7 +79,9 @@ final class ScrollPin {
         var top = y
         if let stickyTop {
             // Below the content inset and below any native chrome over the webview.
-            let chrome = topChrome() - (scrollView.window.map { scrollView.convert(CGPoint.zero, to: $0).y } ?? 0)
+            // The viewport's window position: bounds.origin, not .zero, which is the
+            // content origin and moves with contentOffset.
+            let chrome = topChrome() - (scrollView.window.map { scrollView.convert(scrollView.bounds.origin, to: $0).y } ?? 0)
             let covered = max(scrollView.adjustedContentInset.top, chrome)
             let visibleTop = (scrollView.contentOffset.y + covered) / zoom
             top = max(top, visibleTop + stickyTop)

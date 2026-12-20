@@ -67,7 +67,8 @@ pub struct ConfigureTabBarOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint: Option<String>,
     /// Optional circular account button beside the bar (iOS, Android). Ignored on macOS,
-    /// where the account button is an overlay component instead.
+    /// where the account button is an overlay component instead. Rejected with
+    /// `layout: Adaptive`: use navigation buttons there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accessory: Option<AccessoryItem>,
 }
@@ -273,8 +274,9 @@ pub struct ComponentProps {
     /// Corner radius for `glass` panels.
     pub corner_radius: Option<f64>,
     /// `document` anchor: sticky offset from the top of the visible area,
-    /// which starts below the status bar and, in the adaptive layout, the
-    /// navigation bar. An update can change it but not remove it — recreate the component to
+    /// which starts below the chrome along the top edge: the status bar and,
+    /// in the adaptive layout, the navigation buttons (not the bottom bar or
+    /// side rail). An update can change it but not remove it — recreate the component to
     /// stop sticking.
     pub sticky_top: Option<f64>,
     /// `document` anchor: bottom edge of the containing block, in document

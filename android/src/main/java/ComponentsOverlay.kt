@@ -173,6 +173,7 @@ internal class ComponentsOverlay(
         } else if (!wanted && host.hasLayer(key)) {
             host.removeLayer(key)
             layerViews.remove(key)
+            if (below) host.restoreWebViewBackground()
         }
     }
 

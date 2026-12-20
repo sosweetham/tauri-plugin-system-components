@@ -10,9 +10,11 @@ Native **system UI components** for [Tauri 2](https://tauri.app) apps — real U
   a `WKWebView`). Tab taps are delivered to JS as `tabSelected` events so the
   web app drives its own page switching. On pre-26 devices the same bar
   renders the classic translucent look.
-- **Android — native bottom tab bar.** The same `configureTabBar` API draws a
-  Material 3 navigation bar with Jetpack Compose in a layer above the
-  webview. Android has no Liquid Glass, so "glass" renders as a translucent
+- **Android — native bottom tab bar.** The same `configureTabBar` API draws
+  the tab bar with Jetpack Compose in a layer above the webview: the default
+  `overlay` layout is a floating capsule with its own tab items, and
+  `layout: 'adaptive'` uses a Material 3 `NavigationBar` (a `NavigationRail`
+  on wide screens). Android has no Liquid Glass, so "glass" renders as a translucent
   Material surface with a subtle border and capsule shapes. Tab taps arrive
   as the same `tabSelected` events, and badges, show/hide and the adaptive
   layout (bottom bar on phones, navigation rail on wide windows) work as on
@@ -84,7 +86,7 @@ template already meet these; older ones fail at build time otherwise.
   (the plugin stops the build with a message if it is older).
 - **compileSdk >= 35** for the app module (Compose 1.9 and androidx.core
   1.15 declare `minCompileSdk = 35`; `checkDebugAarMetadata` fails below it).
-- **Android Gradle Plugin >= 8.6**.
+- **Android Gradle Plugin >= 8.8.2** (the Compose 1.9 lint checks need it).
 - `google()` and `mavenCentral()` in the project's repositories.
 - The Compose compiler is matched to the app's Kotlin Gradle plugin version.
   If the Kotlin compiler runs a different version than the Gradle plugin, set

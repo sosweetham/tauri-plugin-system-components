@@ -125,6 +125,12 @@ private object BasicButtonRenderer : ComponentRenderer {
     @Composable
     override fun Render(state: ComponentState, ctx: RenderContext, modifier: Modifier) {
         val props = state.props
+        // Icon-only buttons need an accessible name: fall back to the symbol, then the id.
+        val named = if (props.label.isNullOrEmpty()) {
+            modifier.semantics { contentDescription = props.sfSymbol ?: state.id }
+        } else {
+            modifier
+        }
         val bitmap = rememberImageBitmap(props.image)
         val circular = props.circular == true
         val prominent = props.prominent == true
@@ -137,7 +143,7 @@ private object BasicButtonRenderer : ComponentRenderer {
                 bitmap = bitmap,
                 contentDescription = props.label,
                 contentScale = ContentScale.Crop,
-                modifier = modifier
+                modifier = named
                     .basicSquareFallback(props.width, props.height, 50.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onClick),
@@ -155,7 +161,7 @@ private object BasicButtonRenderer : ComponentRenderer {
             val content = tint ?: if (prominent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             CompositionLocalProvider(LocalContentColor provides content) {
                 Row(
-                    modifier = modifier
+                    modifier = named
                         .clip(CapsuleShape(Dp.Infinity))
                         .clickable(onClick = onClick)
                         .padding(horizontal = 4.dp, vertical = 2.dp),
@@ -175,7 +181,7 @@ private object BasicButtonRenderer : ComponentRenderer {
                 } else {
                     IconButtonDefaults.filledIconButtonColors()
                 }
-                FilledIconButton(onClick = onClick, modifier = modifier, colors = colors) {
+                FilledIconButton(onClick = onClick, modifier = named, colors = colors) {
                     BasicButtonIcon(bitmap, symbol, circular)
                 }
             } else {
@@ -184,7 +190,7 @@ private object BasicButtonRenderer : ComponentRenderer {
                 } else {
                     IconButtonDefaults.filledTonalIconButtonColors()
                 }
-                FilledTonalIconButton(onClick = onClick, modifier = modifier, colors = colors) {
+                FilledTonalIconButton(onClick = onClick, modifier = named, colors = colors) {
                     BasicButtonIcon(bitmap, symbol, circular)
                 }
             }
@@ -199,7 +205,7 @@ private object BasicButtonRenderer : ComponentRenderer {
             } else {
                 ButtonDefaults.buttonColors()
             }
-            Button(onClick = onClick, modifier = modifier, colors = colors, contentPadding = padding) {
+            Button(onClick = onClick, modifier = named, colors = colors, contentPadding = padding) {
                 BasicButtonContent(bitmap, symbol, circular, label)
             }
         } else {
@@ -208,7 +214,7 @@ private object BasicButtonRenderer : ComponentRenderer {
             } else {
                 ButtonDefaults.filledTonalButtonColors()
             }
-            FilledTonalButton(onClick = onClick, modifier = modifier, colors = colors, contentPadding = padding) {
+            FilledTonalButton(onClick = onClick, modifier = named, colors = colors, contentPadding = padding) {
                 BasicButtonContent(bitmap, symbol, circular, label)
             }
         }

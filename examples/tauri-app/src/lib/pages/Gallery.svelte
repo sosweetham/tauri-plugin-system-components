@@ -28,9 +28,10 @@
     swatches.filter((s) => filter === 'all' || (filter === 'warm') === s.warm),
   );
 
-  // iOS and Android: a native segmented control with the `document` anchor. It lives in
-  // the webview's scroll view, scrolls with the page without any JS, sticks
-  // below the top like `position: sticky`, and stops at the end of the
+  // iOS and Android: a native segmented control with the `document` anchor. It
+  // scrolls with the page without any JS (iOS: a subview of the webview's
+  // scroll view; Android: a Compose layer that follows the WebView's scroll),
+  // sticks below the top like `position: sticky`, and stops at the end of the
   // section. Elsewhere, the HTML buttons below stand in for it.
   const native = isMobile && nativeBar;
   const ID = 'gallery-filter';
@@ -39,6 +40,8 @@
   /** @type {HTMLElement} */ let section;
   let listener = null;
   let observer = null;
+  /** Set on unmount: a still-pending onMount must undo what it creates. */
+  let destroyed = false;
 
   /** The placeholder's place in page coordinates, plus the sticky range. */
   function geometry() {
@@ -59,9 +62,11 @@
 
   onMount(async () => {
     if (!native) return;
-    listener = await onComponentEvent((e) => {
+    const l = await onComponentEvent((e) => {
       if (e.id === ID && e.event === 'select' && e.detail) filter = e.detail;
     });
+    if (destroyed) return l.unregister();
+    listener = l;
     await createComponent({
       id: ID,
       kind: 'segmented',
@@ -74,6 +79,7 @@
         ...geometry(),
       },
     });
+    if (destroyed) return removeComponent(ID).catch(() => {});
     // Filtering changes the section's height, and rotation the width.
     observer = new ResizeObserver(sync);
     observer.observe(section);
@@ -81,6 +87,7 @@
   });
 
   onDestroy(() => {
+    destroyed = true;
     observer?.disconnect();
     listener?.unregister();
     if (native) removeComponent(ID).catch(() => {});
@@ -103,7 +110,11 @@
   <div class="segment-slot" bind:this={slot}>
     {#if !native}
       {#each filters as f}
-        <button class:active={filter === f.id} onclick={() => (filter = f.id)}>
+        <button
+          class:active={filter === f.id}
+          aria-pressed={filter === f.id}
+          onclick={() => (filter = f.id)}
+        >
           {f.title} ({f.badge})
         </button>
       {/each}

@@ -132,7 +132,11 @@ class SystemComponentsPlugin: Plugin {
                 invoke.resolve()
                 return
             }
-            if let adaptive = self.adaptive { self.unmount(adaptive); self.adaptive = nil }
+            if let adaptive = self.adaptive {
+                self.unmount(adaptive)
+                self.adaptive = nil
+                self.componentsOverlay?.refreshPins()
+            }
             // Idempotent: reconfiguring updates the mounted bar in place.
             let overlay = self.overlay ?? self.mount(on: host)
             overlay.apply(items: args.items, selectedId: args.selectedId)
@@ -152,7 +156,11 @@ class SystemComponentsPlugin: Plugin {
 
     @objc public func removeTabBar(_ invoke: Invoke) {
         DispatchQueue.main.async { [weak self] in
-            if let adaptive = self?.adaptive { self?.unmount(adaptive); self?.adaptive = nil }
+            if let adaptive = self?.adaptive {
+                self?.unmount(adaptive)
+                self?.adaptive = nil
+                self?.componentsOverlay?.refreshPins()
+            }
             if let overlay = self?.overlay {
                 overlay.willMove(toParent: nil)
                 overlay.view.removeFromSuperview()
@@ -416,6 +424,7 @@ class SystemComponentsPlugin: Plugin {
         DispatchQueue.main.async { [weak self] in
             if let adaptive = self?.adaptive {
                 adaptive.setChromeHidden(hidden)
+                self?.componentsOverlay?.refreshPins()
                 invoke.resolve()
                 return
             }

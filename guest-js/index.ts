@@ -143,8 +143,9 @@ export interface ComponentProps {
   cornerRadius?: number;
   /** `document` anchor: stick this many CSS points below the top of the
    * visible area, like `position: sticky; top: …`. The visible area starts
-   * below the status bar and, in the adaptive layout, the navigation bar, so
-   * `stickyTop: 8` sits just under the native chrome. An update can change it
+   * below the chrome along the top edge (the status bar and, in the adaptive
+   * layout, the navigation buttons; not the bottom bar or side rail), so
+   * `stickyTop: 8` sits just under it. An update can change it
    * but not remove it — recreate the component to stop sticking. */
   stickyTop?: number;
   /** `document` anchor: bottom edge of the containing block, in page CSS
@@ -440,8 +441,10 @@ export interface SheetSubmitEvent {
 }
 
 /**
- * Presents a native Liquid Glass bottom sheet (iOS; a Material bottom sheet on Android) — real detents, grabber,
- * drag-to-dismiss — whose rows are rendered natively from `rows`. Rejects on
+ * Presents a native bottom sheet whose rows are rendered natively from
+ * `rows`: a Liquid Glass sheet on iOS (detents, grabber, drag-to-dismiss), a
+ * Material `BottomSheetDialog` on Android (drag-to-dismiss, no configurable
+ * detents). Rejects on
  * macOS/Windows/Linux (use an HTML sheet there). Row taps arrive through
  * {@link onSheetRow}; user dismissal through {@link onSheetDismissed}.
  */

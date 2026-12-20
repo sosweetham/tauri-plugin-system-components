@@ -8,7 +8,7 @@
     onSheetSubmit,
     onSheetDismissed,
   } from '@sosweetham/tauri-plugin-system-components-api';
-  import { currentAvatar } from '../playground.svelte.js';
+  import { currentAvatar, isMobile } from '../playground.svelte.js';
 
   let { nativeBar = false } = $props();
 
@@ -17,12 +17,17 @@
   let lastEvent = $state('');
   let error = $state('');
   const listeners = [];
+  /** Set on unmount: listeners that finish registering later unregister at once. */
+  let destroyed = false;
+  /** True between a save and the dismissal it causes. */
+  let closingAfterSave = false;
 
   // A native Liquid Glass sheet (iOS; Android has its own sheet) built from
   // `rows`: every row kind, with events for taps, field edits, submit and
   // dismissal.
   async function openSheet() {
     error = '';
+    closingAfterSave = false;
     try {
       await presentSheet({
         id: SHEET,
@@ -55,13 +60,21 @@
     }
   }
 
+  /** Keeps a listener, or drops it right away if the page is already gone. */
+  function keep(listener) {
+    if (destroyed) listener.unregister();
+    else listeners.push(listener);
+  }
+
   onMount(async () => {
-    listeners.push(
+    keep(
       await onSheetRow(({ rowId }) => {
         lastEvent = `row tapped: ${rowId}`;
         if (rowId === 'sign-out') dismissSheet(SHEET).catch(() => {});
       }),
-      await onSheetField(({ rowId, value }) => (lastEvent = `field ${rowId} = ${value}`)),
+    );
+    keep(await onSheetField(({ rowId, value }) => (lastEvent = `field ${rowId} = ${value}`)));
+    keep(
       await onSheetSubmit(({ values }) => {
         const v = JSON.parse(values);
         profile = {
@@ -71,14 +84,22 @@
           birthday: v.birthday ?? profile.birthday,
         };
         lastEvent = `saved: ${values}`;
+        closingAfterSave = true;
         dismissSheet(SHEET).catch(() => {});
       }),
+    );
+    keep(
       await onSheetDismissed(() => {
-        if (!lastEvent.startsWith('saved')) lastEvent = 'sheet dismissed';
+        // Keep the "saved" line for the dismissal a save causes; report others.
+        if (!closingAfterSave) lastEvent = 'sheet dismissed';
+        closingAfterSave = false;
       }),
     );
   });
-  onDestroy(() => listeners.forEach((l) => l.unregister()));
+  onDestroy(() => {
+    destroyed = true;
+    listeners.forEach((l) => l.unregister());
+  });
 </script>
 
 <div class="card">
@@ -95,7 +116,7 @@
     {profile.name} · notifications {profile.notifications ? 'on' : 'off'} · theme
     {profile.theme}{profile.birthday ? ` · birthday ${profile.birthday.slice(0, 10)}` : ''}
   </p>
-  {#if nativeBar}
+  {#if nativeBar && isMobile}
     <button onclick={openSheet}>Edit profile</button>
   {:else}
     <p class="muted">Native sheets are iOS and Android only.</p>

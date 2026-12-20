@@ -68,10 +68,18 @@ const NAV_BUTTONS = ['nav-refresh', 'nav-more'];
  * Adaptive mode also puts two buttons in the system navigation bar: a plain
  * button (click events) and one with a native menu (select events). */
 export async function setLayout(layout, selectedId) {
-  for (const id of NAV_BUTTONS) await removeComponent(id).catch(() => {});
+  for (const id of NAV_BUTTONS) await removeComponent(id);
+  // applyTabBar reads pg.layout: set it for the call, and put it back if the
+  // native bar refuses, so state never claims a layout the bar doesn't show.
+  const previous = pg.layout;
   pg.layout = layout;
+  try {
+    await applyTabBar(selectedId);
+  } catch (e) {
+    pg.layout = previous;
+    throw e;
+  }
   if (layout === 'overlay') pg.insets = { top: 0, right: 0, bottom: 0, left: 0 };
-  await applyTabBar(selectedId);
   if (layout !== 'adaptive') return;
   await createComponent({
     id: 'nav-refresh',

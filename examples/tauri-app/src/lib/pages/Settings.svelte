@@ -243,12 +243,15 @@
 {#if nativeBar}
   <div class="card">
     <h2>Native tab bar</h2>
-    <button onclick={() => run('setBadge', () => setBadge('gallery', '3'))}>
-      Badge Gallery (mobile)
-    </button>
-    <button onclick={() => run('clearBadge', () => setBadge('gallery'))}>
-      Clear badge (mobile)
-    </button>
+    {#if isMobile}
+      <!-- Badges are iOS and Android only: macOS's segmented bar has none. -->
+      <button onclick={() => run('setBadge', () => setBadge('gallery', '3'))}>
+        Badge Gallery
+      </button>
+      <button onclick={() => run('clearBadge', () => setBadge('gallery'))}>
+        Clear badge
+      </button>
+    {/if}
     <button
       onclick={() =>
         run('hide/show', async () => {
