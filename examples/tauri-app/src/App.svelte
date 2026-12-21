@@ -3,11 +3,13 @@
   import {
     getTabBarInsets,
     onTabSelected,
+    onTabBarLayoutChanged,
+    onComponentEvent,
     isGlassSupported,
     setWindowGlass,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import TabBarHtml from './lib/TabBarHtml.svelte';
-  import { pg, tabs, applyTabBar } from './lib/playground.svelte.js';
+  import { pg, tabs, applyTabBar, isMobile } from './lib/playground.svelte.js';
   import Home from './lib/pages/Home.svelte';
   import Gallery from './lib/pages/Gallery.svelte';
   import Profile from './lib/pages/Profile.svelte';
@@ -27,8 +29,18 @@
   // track its reactive reads and re-run the whole init on every change,
   // stacking duplicate tabSelected listeners.
   onMount(async () => {
+    if (isMobile) {
+      // Subscribe before configuring: adaptive layout reports its insets on
+      // the first layout pass.
+      await onTabBarLayoutChanged((insets) => (pg.insets = insets)).catch(() => {});
+      await onComponentEvent((e) => {
+        if (!e.id.startsWith('nav-')) return;
+        pg.navEvent = e.event === 'select' ? `${e.id} → ${e.detail}` : `${e.id} ${e.event}`;
+      }).catch(() => {});
+    }
     try {
-      // iOS: native Liquid Glass UITabBar; macOS: NSSegmentedControl in a
+      // iOS: native Liquid Glass UITabBar; Android: Material 3 navigation bar;
+      // macOS: NSSegmentedControl in a
       // floating glass capsule. Windows/Linux reject with "unsupported on
       // this platform" — the documented signal to use the HTML bar instead.
       await applyTabBar(selected);
@@ -52,6 +64,23 @@
   });
 
   const Page = $derived(pages[selected]);
+
+  // One inline style string, so switching layouts rewrites the whole padding
+  // instead of removing longhands. Adaptive layout: pad by the insets system
+  // navigation takes (tabs at the bottom, or a side rail), never less than the
+  // safe area (the insets are zero while the chrome is hidden).
+  const mainStyle = $derived.by(() => {
+    if (nativeBar && pg.layout === 'adaptive') {
+      const { top, right, bottom, left } = pg.insets;
+      return `padding: ${[
+        `max(${top + 16}px, calc(24px + env(safe-area-inset-top)))`,
+        `max(${right + 20}px, calc(20px + env(safe-area-inset-right)))`,
+        `max(${bottom}px, env(safe-area-inset-bottom))`,
+        `max(${left + 20}px, calc(20px + env(safe-area-inset-left)))`,
+      ].join(' ')}`;
+    }
+    return `padding-bottom: ${nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}`;
+  });
 </script>
 
 {#if pg.background}
@@ -60,8 +89,14 @@
   <div class="photo-bg" style:background-image={`url(${pg.background})`}></div>
 {/if}
 
-<main style:padding-bottom={nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}>
-  <Page {glass} {nativeBar} {selected} />
+<main style={mainStyle}>
+  {#if pg.navEvent}
+    <div class="card"><p class="muted">Navigation bar: {pg.navEvent}</p></div>
+  {/if}
+  <!-- Remount when the native bar comes up, so pages pick their native path. -->
+  {#key nativeBar}
+    <Page {glass} {nativeBar} {selected} />
+  {/key}
 </main>
 
 {#if !nativeBar}

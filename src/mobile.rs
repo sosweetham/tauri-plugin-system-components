@@ -10,10 +10,10 @@ tauri::ios_plugin_binding!(init_plugin_system_components);
 /// Initializes the Swift (iOS) or Kotlin (Android) plugin class registered by
 /// the host app.
 ///
-/// iOS implements the full surface (tab bar, components, sheets). Android
-/// implements **sheets only** — the tab-bar / component commands still reject
-/// with `Unsupported`, so the web app keeps its HTML pill there and only the
-/// native bottom sheet is used.
+/// Both platforms implement the full mobile surface: tab bar (overlay and
+/// adaptive layouts), navigation-bar buttons, floating components and sheets.
+/// iOS uses UIKit (Liquid Glass on iOS 26); Android uses Jetpack Compose
+/// (Material 3), rendering "glass" as a translucent Material surface.
 pub fn init<R: Runtime, C: DeserializeOwned>(
     _app: &AppHandle<R>,
     #[allow(unused_variables)] api: PluginApi<R, C>,
@@ -31,8 +31,9 @@ pub struct SystemComponents<R: Runtime> {
     handle: PluginHandle<R>,
 }
 
-/// Forwards a command to the native plugin on every mobile platform (iOS +
-/// Android). Used for the sheet commands, which both platforms implement.
+/// Forwards a command to the native plugin (Swift on iOS, Kotlin on Android).
+/// Method names are camelCase to match the `@objc` selectors / `@Command`
+/// methods.
 macro_rules! mobile_command {
     ($self:ident, $name:literal, $payload:expr) => {{
         $self
@@ -42,57 +43,37 @@ macro_rules! mobile_command {
     }};
 }
 
-/// Forwards a command to the Swift plugin on iOS; rejects on Android (which has
-/// no native tab bar / floating components). Swift method names are camelCase to
-/// match the `@objc` selectors.
-macro_rules! ios_command {
-    ($self:ident, $name:literal, $payload:expr) => {{
-        #[cfg(target_os = "ios")]
-        {
-            $self
-                .handle
-                .run_mobile_plugin($name, $payload)
-                .map_err(Into::into)
-        }
-        #[cfg(not(target_os = "ios"))]
-        {
-            let _ = $payload;
-            Err(Error::Unsupported("the native tab bar is iOS-only"))
-        }
-    }};
-}
-
 impl<R: Runtime> SystemComponents<R> {
     pub fn configure_tab_bar(&self, options: ConfigureTabBarOptions) -> crate::Result<()> {
-        ios_command!(self, "configureTabBar", options)
+        mobile_command!(self, "configureTabBar", options)
     }
 
     pub fn remove_tab_bar(&self) -> crate::Result<()> {
-        ios_command!(self, "removeTabBar", ())
+        mobile_command!(self, "removeTabBar", ())
     }
 
     pub fn show_tab_bar(&self) -> crate::Result<()> {
-        ios_command!(self, "showTabBar", ())
+        mobile_command!(self, "showTabBar", ())
     }
 
     pub fn hide_tab_bar(&self) -> crate::Result<()> {
-        ios_command!(self, "hideTabBar", ())
+        mobile_command!(self, "hideTabBar", ())
     }
 
     pub fn select_tab(&self, options: SelectTabOptions) -> crate::Result<()> {
-        ios_command!(self, "selectTab", options)
+        mobile_command!(self, "selectTab", options)
     }
 
     pub fn set_badge(&self, options: SetBadgeOptions) -> crate::Result<()> {
-        ios_command!(self, "setBadge", options)
+        mobile_command!(self, "setBadge", options)
     }
 
     pub fn get_tab_bar_insets(&self) -> crate::Result<TabBarInsets> {
-        ios_command!(self, "getTabBarInsets", ())
+        mobile_command!(self, "getTabBarInsets", ())
     }
 
-    // Sheets are implemented on BOTH iOS (UISheetPresentationController) and
-    // Android (Material BottomSheetDialog), so they run on every mobile target.
+    // Sheets: UISheetPresentationController on iOS, Material BottomSheetDialog
+    // on Android.
     pub fn present_sheet(&self, options: PresentSheetOptions) -> crate::Result<()> {
         mobile_command!(self, "presentSheet", options)
     }
@@ -102,19 +83,19 @@ impl<R: Runtime> SystemComponents<R> {
     }
 
     pub fn create_component(&self, options: CreateComponentOptions) -> crate::Result<()> {
-        ios_command!(self, "createComponent", options)
+        mobile_command!(self, "createComponent", options)
     }
 
     pub fn update_component(&self, options: UpdateComponentOptions) -> crate::Result<()> {
-        ios_command!(self, "updateComponent", options)
+        mobile_command!(self, "updateComponent", options)
     }
 
     pub fn update_components(&self, options: UpdateComponentsOptions) -> crate::Result<()> {
-        ios_command!(self, "updateComponents", options)
+        mobile_command!(self, "updateComponents", options)
     }
 
     pub fn remove_component(&self, options: RemoveComponentOptions) -> crate::Result<()> {
-        ios_command!(self, "removeComponent", options)
+        mobile_command!(self, "removeComponent", options)
     }
 
     // `set_window_glass` / `clear_window_glass` are a macOS (desktop) concept and
@@ -131,7 +112,9 @@ impl<R: Runtime> SystemComponents<R> {
                 .run_mobile_plugin("isGlassSupported", ())
                 .map_err(Into::into)
         }
-        // Android has no native glass bar; keep the safe default.
+        // Android has no Liquid Glass: its components render "glass" as a
+        // translucent Material surface, so report no real glass and no blur
+        // fallback (the safe default callers already handle).
         #[cfg(not(target_os = "ios"))]
         {
             Ok(GlassSupport {

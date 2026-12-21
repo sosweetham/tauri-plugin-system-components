@@ -29,7 +29,8 @@ class ComponentPropsArgs: Decodable {
     /// Corner radius for `glass` panels.
     let cornerRadius: Double?
     /// `document` anchor: stick this many CSS points below the top of the
-    /// visible area, like `position: sticky; top: …`.
+    /// visible area (below the status bar and the adaptive navigation bar),
+    /// like `position: sticky; top: …`.
     let stickyTop: Double?
     /// `document` anchor: bottom edge of the containing block (document CSS
     /// points) — the view stops sticking when its bottom reaches it. Only

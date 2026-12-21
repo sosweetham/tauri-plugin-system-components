@@ -23,7 +23,11 @@ enum SliderComponent: ComponentBuilder {
             for: .valueChanged)
         if props?.width == nil {
             // UISlider has no intrinsic width.
-            control.widthAnchor.constraint(equalToConstant: 160).isActive = true
+            // Below required: a frame or explicit width (absolute placement, a
+            // later width update) wins over this default instead of conflicting.
+            let fallback = control.widthAnchor.constraint(equalToConstant: 160)
+            fallback.priority = .defaultHigh
+            fallback.isActive = true
         }
         return control
     }
