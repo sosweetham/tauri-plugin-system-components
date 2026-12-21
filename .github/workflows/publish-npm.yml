@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # On `release: published` the tag is in github.event.release.tag_name.
           # On manual dispatch we read it from inputs. Either way we check
@@ -42,12 +42,12 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 10
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # npm 11.5+ is required for Trusted Publishing's OIDC flow. Node 24
           # ships npm 11.x; staying on Node 20 (npm 10) would force us back
