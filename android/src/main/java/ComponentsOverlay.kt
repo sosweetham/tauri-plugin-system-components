@@ -222,7 +222,7 @@ internal class ComponentsOverlay(
         val props = state.props
         val size = Modifier.cssSize(props.width, props.height)
         if (props.glass == true && state.kind != "glass") {
-            GlassCapsule(modifier = placement, tint = parseHexColor(props.tint)) {
+            GlassCapsule(modifier = placement, props = props) {
                 renderer.Render(state, ctx, size)
             }
         } else {

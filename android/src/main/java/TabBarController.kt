@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -112,7 +113,14 @@ internal class TabBarController(
         val circular: Boolean,
     )
 
-    private data class AccessoryEntry(val id: String, val sfSymbol: String?, val image: String?)
+    private data class AccessoryEntry(
+        val id: String,
+        val sfSymbol: String?,
+        val image: String?,
+        /** Diameter / gap from the bar in dp; null = default. */
+        val size: Float? = null,
+        val gap: Float? = null,
+    )
 
     /** Edge insets in CSS px, as sent in `tabBarLayoutChanged`. */
     private data class EdgeInsets(val top: Double, val right: Double, val bottom: Double, val left: Double)
@@ -137,6 +145,10 @@ internal class TabBarController(
     private var padBottom by mutableStateOf<Float?>(null)
     private var padHorizontal by mutableStateOf<Float?>(null)
     private var itemPositioning by mutableStateOf<String?>(null)
+    /** Overlay `height`, `itemWidth`, `itemSpacing` (dp; null = default). */
+    private var barHeight by mutableStateOf<Float?>(null)
+    private var itemWidth by mutableStateOf<Float?>(null)
+    private var itemSpacing by mutableStateOf<Float?>(null)
 
     /** Adaptive navigation-bar buttons, in creation order. */
     private val buttons = mutableStateListOf<ComponentState>()
@@ -208,9 +220,14 @@ internal class TabBarController(
         padBottom = args.padding?.bottom?.toFloat()
         padHorizontal = args.padding?.horizontal?.toFloat()
         itemPositioning = args.itemPositioning
+        barHeight = args.height?.toFloat()
+        itemWidth = args.itemWidth?.toFloat()
+        itemSpacing = args.itemSpacing?.toFloat()
         accessory =
             if (newMode == Mode.OVERLAY) {
-                args.accessory?.let { AccessoryEntry(it.id, it.sfSymbol, it.image) }
+                args.accessory?.let {
+                    AccessoryEntry(it.id, it.sfSymbol, it.image, it.size?.toFloat(), it.gap?.toFloat())
+                }
             } else {
                 null
             }
@@ -250,6 +267,9 @@ internal class TabBarController(
         padBottom = null
         padHorizontal = null
         itemPositioning = null
+        barHeight = null
+        itemWidth = null
+        itemSpacing = null
         buttons.clear()
         lastInsets = null
         resetMeasurements()
@@ -300,9 +320,9 @@ internal class TabBarController(
                     val nav = host.pxToCss(platformNavBottomPx().toFloat())
                     round2(
                         if (docked) {
-                            nav + ADAPTIVE_BAR_HEIGHT + (padTop ?: 0f) + (padBottom ?: 0f)
+                            nav + (barHeight?.toDouble() ?: ADAPTIVE_BAR_HEIGHT) + (padTop ?: 0f) + (padBottom ?: 0f)
                         } else {
-                            nav + (padBottom ?: OVERLAY_BOTTOM_MARGIN) + OVERLAY_BAR_HEIGHT
+                            nav + (padBottom ?: OVERLAY_BOTTOM_MARGIN) + (barHeight ?: OVERLAY_BAR_HEIGHT)
                         },
                     )
                 }
@@ -463,9 +483,10 @@ internal class TabBarController(
                     Row(
                         modifier = Modifier
                             .then(if (centered) Modifier else Modifier.weight(1f))
-                            .height(OVERLAY_BAR_HEIGHT.dp)
+                            .height((barHeight ?: OVERLAY_BAR_HEIGHT).dp)
                             .glass(CapsuleShape(Dp.Infinity))
                             .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy((itemSpacing ?: 0f).dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         for (item in items) {
@@ -474,7 +495,7 @@ internal class TabBarController(
                                 badge = badges[item.id],
                                 selected = item.id == selected,
                                 accent = accent,
-                                fixedWidth = if (centered) CENTERED_ITEM_WIDTH.dp else null,
+                                fixedWidth = if (centered) (itemWidth ?: CENTERED_ITEM_WIDTH).dp else null,
                             ) {
                                 selectedId = item.id
                                 emitter.tabSelected(item.id)
@@ -482,7 +503,7 @@ internal class TabBarController(
                         }
                     }
                     if (acc != null) {
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width((acc.gap ?: ACCESSORY_GAP).dp))
                         OverlayAccessory(acc)
                     }
                 }
@@ -549,15 +570,23 @@ internal class TabBarController(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                NavigationBar(
-                    modifier = if (centered) {
-                        Modifier.width((CENTERED_ITEM_WIDTH * items.size).dp)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    },
-                    containerColor = Color.Transparent,
-                    tonalElevation = 0.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
+                // NavigationBarItems in a plain Row (NavigationBar fixes its own height
+                // and item spacing); each item takes an equal share of the row.
+                val spacing = (itemSpacing ?: 0f).dp
+                val count = items.size
+                Row(
+                    modifier = Modifier
+                        .then(
+                            if (centered) {
+                                Modifier.width((itemWidth ?: CENTERED_ITEM_WIDTH).dp * count + spacing * (count - 1))
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                        )
+                        .height((barHeight ?: ADAPTIVE_BAR_HEIGHT.toFloat()).dp)
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     for (item in items) {
                         val isAccessory = acc != null && item.id == acc.id
@@ -641,7 +670,7 @@ internal class TabBarController(
             }
         Box(
             modifier = Modifier
-                .size(OVERLAY_BAR_HEIGHT.dp)
+                .size((acc.size ?: barHeight ?: OVERLAY_BAR_HEIGHT).dp)
                 .then(surface)
                 .clickable(role = Role.Button) { emitter.tabSelected(acc.id) }
                 .semantics { contentDescription = "Account" },
@@ -1005,6 +1034,8 @@ internal class TabBarController(
         const val OVERLAY_SIDE_MARGIN = 16f
         /** Width of one item when `itemPositioning` centres the row. */
         const val CENTERED_ITEM_WIDTH = 88f
+        /** Gap between the floating bar and the accessory button. */
+        const val ACCESSORY_GAP = 14f
         /** Material 3 NavigationBar height (excluding the system nav-bar inset). */
         const val ADAPTIVE_BAR_HEIGHT = 80.0
         /** Compact / expanded breakpoint (window width, dp). */

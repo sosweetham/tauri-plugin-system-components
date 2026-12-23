@@ -114,17 +114,17 @@ enum SegmentedComponent: ComponentBuilder {
                 control.onSelect?(control.ids[control.selectedSegmentIndex])
             },
             for: .valueChanged)
-        return glassPlatter(around: control) ?? control
+        return glassPlatter(around: control, style: props?.glassStyle) ?? control
     }
 
     /// iOS 26: system bars put segmented controls on a glass platter (see the
     /// Phone app). Standalone, the control has none — so add a capsule
     /// `UIGlassEffect` that refracts the page. The control fills it so its own
     /// track edge lines up with the capsule instead of showing a second outline.
-    private static func glassPlatter(around control: UISegmentedControl) -> UIView? {
+    private static func glassPlatter(around control: UISegmentedControl, style: String?) -> UIView? {
         #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
-                let glass = UIGlassEffect()
+                let glass = UIGlassEffect(style: style == "clear" ? .clear : .regular)
                 glass.isInteractive = true
                 let platter = UIVisualEffectView(effect: glass)
                 platter.cornerConfiguration = .capsule()

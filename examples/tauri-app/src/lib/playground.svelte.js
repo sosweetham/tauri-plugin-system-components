@@ -35,6 +35,8 @@ export const pg = $state({
   tabPadding: { top: null, bottom: null, horizontal: null },
   /** overlay bar items: 'automatic' | 'fill' | 'centered' */
   itemPositioning: 'automatic',
+  /** overlay bar sizes (CSS px); null keeps the plugin default */
+  tabSizing: { height: null, itemWidth: null, itemSpacing: null },
   /** bottom padding (px) the overlay bar covers, from getTabBarInsets */
   bottomPad: 0,
   /** native safe-area insets (CSS px); null until read, and on desktop */
@@ -80,6 +82,7 @@ export async function applyTabBar(selectedId) {
       Object.entries(pg.tabPadding).filter(([, v]) => v !== null),
     ),
     itemPositioning: pg.itemPositioning,
+    ...Object.fromEntries(Object.entries(pg.tabSizing).filter(([, v]) => v !== null)),
   });
 }
 

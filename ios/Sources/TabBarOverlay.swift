@@ -147,7 +147,13 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     }
 
     /// `padding` and `itemPositioning` for both styles (nil keeps the default).
-    func applyLayout(top: Double?, bottom: Double?, horizontal: Double?, itemPositioning: String?) {
+    func applyLayout(
+        top: Double?, bottom: Double?, horizontal: Double?, itemPositioning: String?,
+        height: Double? = nil, itemWidth: Double? = nil, itemSpacing: Double? = nil
+    ) {
+        // UITabBar: 0 means "system default" for both.
+        tabBar.itemWidth = CGFloat(itemWidth ?? 0)
+        tabBar.itemSpacing = CGFloat(itemSpacing ?? 0)
         floatingHorizontal = CGFloat(horizontal ?? 0)
         leadingC.constant = floatingHorizontal
         trailingFull.constant = -floatingHorizontal
@@ -159,7 +165,9 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         }
         dockedBar.setLayout(
             top: CGFloat(top ?? 0), bottom: CGFloat(bottom ?? 0),
-            horizontal: CGFloat(horizontal ?? 0), positioning: itemPositioning)
+            horizontal: CGFloat(horizontal ?? 0), positioning: itemPositioning,
+            height: height.map { CGFloat($0) }, itemWidth: itemWidth.map { CGFloat($0) },
+            itemSpacing: itemSpacing.map { CGFloat($0) })
         view.setNeedsLayout()
     }
 
@@ -211,7 +219,15 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     /// the bar. The avatar fills the circle; with no image, an SF Symbol over a
     /// glass disc. Taps report through `onSelect(id)` — the same channel as
     /// tabs — so the web app opens its account menu.
-    func setAccessory(id: String?, image: UIImage?, sfSymbol: String?) {
+    /// `accessory.size` / `accessory.gap` overrides (nil = derived / default).
+    private var accessorySizeOverride: CGFloat?
+    private var accessoryGapOverride: CGFloat?
+
+    func setAccessory(
+        id: String?, image: UIImage?, sfSymbol: String?, size: CGFloat? = nil, gap: CGFloat? = nil
+    ) {
+        accessorySizeOverride = size
+        accessoryGapOverride = gap
         accessoryId = id
         accessoryImage = image
         accessorySymbol = sfSymbol
@@ -234,7 +250,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         }
         guard let id else { return }
 
-        let side = Self.accessorySide
+        let side = size ?? Self.accessorySide
         let button = UIButton(type: .custom)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.clipsToBounds = true
@@ -280,8 +296,8 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // so the avatar tracks the live content-row height across devices,
         // orientations, and SDK metric changes rather than freezing at 50pt.
         let barGuide = tabBar.safeAreaLayoutGuide
-        let heightC = button.heightAnchor.constraint(equalToConstant: Self.accessorySide)
-        let widthC = button.widthAnchor.constraint(equalToConstant: Self.accessorySide)
+        let heightC = button.heightAnchor.constraint(equalToConstant: side)
+        let widthC = button.widthAnchor.constraint(equalToConstant: side)
         let centerYC = button.centerYAnchor.constraint(equalTo: barGuide.centerYAnchor)
         NSLayoutConstraint.activate([
             widthC,
@@ -296,7 +312,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // Shrink the bar so the button sits beside it, with a gap between them.
         trailingFull.isActive = false
         let shrink = tabBar.trailingAnchor.constraint(
-            equalTo: button.leadingAnchor, constant: -Self.accessoryGap)
+            equalTo: button.leadingAnchor, constant: -(gap ?? Self.accessoryGap))
         shrink.isActive = true
         trailingToAccessory = shrink
         accessoryButton = button
@@ -320,7 +336,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // Drive the avatar's size from the bar's live content-row height (the
         // visible glass-pill height) so it reads as an equal-height sibling on
         // every device metric, instead of staying frozen at the seed `side`.
-        let side = barContentHeight
+        let side = accessorySizeOverride ?? barContentHeight
         if let widthC = accessoryWidth, widthC.constant != side { widthC.constant = side }
         if let heightC = accessoryHeight, heightC.constant != side { heightC.constant = side }
         // Keep the avatar perfectly circular as that height resolves.

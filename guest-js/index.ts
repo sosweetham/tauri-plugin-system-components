@@ -32,6 +32,10 @@ export interface TabBarAccessory {
   id: string;
   sfSymbol?: string;
   image?: string;
+  /** Diameter of the button, CSS px. Default: the bar's height. */
+  size?: number;
+  /** Gap between the bar and the button, CSS px. Default 14. */
+  gap?: number;
 }
 
 export interface ConfigureTabBarOptions {
@@ -59,10 +63,21 @@ export interface ConfigureTabBarOptions {
    *   16 / 8; on iOS added to the system's own placement, default 0). `top`
    *   does not apply.
    */
-  padding?: TabBarPadding;
+  padding?: Padding;
   /** Overlay layout only: `fill` spreads the items across the bar, `centered`
    * hugs them in the middle, `automatic` (default) lets the platform decide. */
   itemPositioning?: 'fill' | 'centered' | 'automatic';
+  /** Overlay layout only: height of the row of items in CSS px, excluding the
+   * home-indicator / navigation-bar area. Default: docked 50 (iOS) / 80
+   * (Android), floating capsule 64 (Android). The iOS floating capsule is the
+   * system tab bar and keeps its own height. */
+  height?: number;
+  /** Overlay layout only: width of one item when the items are centred, CSS
+   * px (default 88; iOS floating: the system's, via `UITabBar.itemWidth`). */
+  itemWidth?: number;
+  /** Overlay layout only: gap between items, CSS px (default 0; iOS
+   * floating: the system's, via `UITabBar.itemSpacing`). */
+  itemSpacing?: number;
   items: TabItem[];
   /** Tab to select initially; defaults to the first item. */
   selectedId?: string;
@@ -80,9 +95,9 @@ export interface ConfigureTabBarOptions {
   accessory?: TabBarAccessory;
 }
 
-/** Spacing around the overlay tab bar, in CSS px. See
- * {@link ConfigureTabBarOptions.padding}. */
-export interface TabBarPadding {
+/** Edge spacing in CSS px; unset values keep the default. See
+ * {@link ConfigureTabBarOptions.padding} and {@link ComponentProps.padding}. */
+export interface Padding {
   top?: number;
   bottom?: number;
   horizontal?: number;
@@ -214,6 +229,22 @@ export interface ComponentProps {
    * middle, `automatic` (default) lets the system decide.
    */
   itemPositioning?: 'fill' | 'centered' | 'automatic';
+  /** `tabBar`: width of one item, CSS px (default 76). */
+  itemWidth?: number;
+  /** `tabBar`: gap between items, CSS px (default the platform's). */
+  itemSpacing?: number;
+
+  // ── surface ──────────────────────────────────────────────────────────────
+  /** Space between the content and its surface, CSS px: the glass capsule of a
+   * `glass: true` control (default top/bottom 10, horizontal 14), or a
+   * button's own background (default the platform's). */
+  padding?: Padding;
+  /** Minimum height of the glass capsule around a `glass: true` control, CSS
+   * px (default 44). */
+  minHeight?: number;
+  /** `regular` (default) or `clear`, the more transparent glass
+   * (`UIGlassEffect.Style`; a lighter fill on Android). */
+  glassStyle?: 'regular' | 'clear';
 
   // ── navigation-bar `button` ─────────────────────────────────────────────
   /**
@@ -482,9 +513,11 @@ export interface PresentSheetOptions {
   /** Hex accent `#RRGGBB[AA]` for badges. */
   tint?: string;
   rows: SheetRow[];
-  /** Heights the sheet can rest at. Default `['medium', 'large']`; `['large']`
-   * opens it nearly full screen, `['medium']` keeps it at about half. */
-  detents?: ('medium' | 'large')[];
+  /** Heights the sheet can rest at: `'half'` (half the screen), `'full'` (as
+   * tall as the platform allows) or a height in CSS px. Default
+   * `['half', 'full']`. iOS 15 has no custom heights and rounds a number to the
+   * nearest named one; Android uses the smallest and largest. */
+  detents?: ('half' | 'full' | number)[];
   /** Show the drag handle at the top. Default true. */
   grabber?: boolean;
   /** Top corner radius in CSS px. Default 24 on iOS, Material's on Android. */

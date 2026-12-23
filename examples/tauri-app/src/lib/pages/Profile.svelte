@@ -24,11 +24,12 @@
 
   // Presentation options for the sheet.
   const DETENTS = [
-    ['medium,large', 'Medium + large'],
-    ['large', 'Large only'],
-    ['medium', 'Medium only'],
+    ['half,full', 'Half + full'],
+    ['full', 'Full only'],
+    ['half', 'Half only'],
+    ['320,full', '320 px + full'],
   ];
-  let detents = $state('medium,large');
+  let detents = $state('half,full');
   let grabber = $state(true);
   let dismissible = $state(true);
   let cornerRadius = $state(24);
@@ -43,7 +44,7 @@
       await presentSheet({
         id: SHEET,
         tint: '#4facfe',
-        detents: detents.split(','),
+        detents: detents.split(',').map((d) => (Number.isNaN(Number(d)) ? d : Number(d))),
         grabber,
         dismissible,
         cornerRadius,

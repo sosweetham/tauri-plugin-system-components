@@ -62,6 +62,14 @@ enum ButtonComponent: ComponentBuilder {
             if let tint = props?.tint.flatMap(ColorUtil.from(hex:)) {
                 config.baseBackgroundColor = tint
             }
+            if let padding = props?.padding {
+                let base = config.contentInsets
+                config.contentInsets = NSDirectionalEdgeInsets(
+                    top: padding.top.map { CGFloat($0) } ?? base.top,
+                    leading: padding.horizontal.map { CGFloat($0) } ?? base.leading,
+                    bottom: padding.bottom.map { CGFloat($0) } ?? base.bottom,
+                    trailing: padding.horizontal.map { CGFloat($0) } ?? base.trailing)
+            }
             let control = UIButton(configuration: config)
             control.addAction(
                 UIAction { _ in emit(id, "click", nil, nil, nil) }, for: .touchUpInside)

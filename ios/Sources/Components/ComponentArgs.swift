@@ -53,6 +53,17 @@ class ComponentPropsArgs: Decodable {
     /// width, `"centered"` hugs them in the middle, `"automatic"` (default) lets
     /// the system decide. Maps to `UITabBar.ItemPositioning`.
     let itemPositioning: String?
+    /// `tabBar`: item width / spacing, points.
+    let itemWidth: Double?
+    let itemSpacing: Double?
+
+    // Surface.
+    /// Glass capsule insets (`glass: true`) or a button's content insets.
+    let padding: PaddingArgs?
+    /// Minimum glass capsule height, points (default 44).
+    let minHeight: Double?
+    /// "regular" (default) | "clear" — `UIGlassEffect.Style`.
+    let glassStyle: String?
 
     /// Navigation-bar buttons: a native menu shown when the button is tapped.
     /// Choices arrive as a `select` component event whose `detail` is the

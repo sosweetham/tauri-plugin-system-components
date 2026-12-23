@@ -225,9 +225,13 @@ becomes its last item. iOS builds it from UIKit controls, because a standalone
 await configureTabBar({ items, selectedId: 'home', style: 'docked' });
 ```
 
-Both overlay styles take `padding` (CSS px; unset values keep the default)
-and `itemPositioning` (`'fill' | 'centered' | 'automatic'`, default
-`automatic`: fill on phones, centred on wide windows):
+Both overlay styles take `padding` (CSS px; unset values keep the default),
+`itemPositioning` (`'fill' | 'centered' | 'automatic'`, default `automatic`:
+fill on phones, centred on wide windows), `height` (the row of items; default
+docked 50 on iOS / 80 on Android, floating 64 on Android; the iOS floating
+capsule is the system tab bar and keeps its own), `itemWidth` (centred items,
+default 88) and `itemSpacing` (default 0). The accessory takes `size` (default
+the bar's height) and `gap` (default 14).
 
 - **docked**: `top` / `bottom` add space above / below the row of items
   inside the solid bar, `horizontal` insets the row from the sides. Default 0.
@@ -248,10 +252,20 @@ Android). Presentation options, on both platforms:
 
 | Option | Default | |
 |---|---|---|
-| `detents` | `['medium', 'large']` | Heights it can rest at; `['large']` opens nearly full screen, `['medium']` stays at about half. |
+| `detents` | `['half', 'full']` | Heights it can rest at: `'half'`, `'full'` (as tall as the platform allows) or a number in CSS px. iOS 15 rounds numbers to the nearest named height; Android uses the smallest and largest. |
 | `grabber` | `true` | Drag handle at the top. |
 | `cornerRadius` | 24 (iOS), Material's (Android) | Top corner radius, CSS px. |
 | `dismissible` | `true` | `false` blocks swipe-down and tap-outside; close it with `dismissSheet` or a submit row. |
+
+### Component surfaces
+
+Every component takes `padding` (the glass capsule around a `glass: true`
+control, default top/bottom 10 and horizontal 14, or a button's own content
+padding), `minHeight` (the glass capsule, default 44), `glassStyle`
+(`'regular'` or `'clear'`, the more transparent `UIGlassEffect.Style`; a
+lighter fill on Android) and `cornerRadius` (glass capsules cap it at half
+their height). The `tabBar` component also takes `itemWidth` (default 76) and
+`itemSpacing`. These are read when the component is created.
 
 ### Light and dark
 

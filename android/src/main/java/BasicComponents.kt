@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -197,8 +199,21 @@ private object BasicButtonRenderer : ComponentRenderer {
             return
         }
 
-        val padding: PaddingValues =
+        val defaultPadding: PaddingValues =
             if (hasIcon) ButtonDefaults.ButtonWithIconContentPadding else ButtonDefaults.ContentPadding
+        val p = props.padding
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val padding: PaddingValues =
+            if (p == null) {
+                defaultPadding
+            } else {
+                PaddingValues(
+                    start = cssDp(p.horizontal, defaultPadding.calculateStartPadding(dir)),
+                    end = cssDp(p.horizontal, defaultPadding.calculateEndPadding(dir)),
+                    top = cssDp(p.top, defaultPadding.calculateTopPadding()),
+                    bottom = cssDp(p.bottom, defaultPadding.calculateBottomPadding()),
+                )
+            }
         if (prominent) {
             val colors = if (tint != null) {
                 ButtonDefaults.buttonColors(containerColor = tint, contentColor = basicContentColorOn(tint))

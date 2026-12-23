@@ -39,6 +39,14 @@
     ['centered', 'Centered'],
   ];
   const PADDING_EDGES = ['top', 'bottom', 'horizontal'];
+  const SIZES = [
+    ['height', 'height', 32, 96],
+    ['itemWidth', 'item width', 48, 140],
+    ['itemSpacing', 'item spacing', 0, 32],
+  ];
+  /** Spawned components: the clear glass variant and a roomier capsule. */
+  let clearGlass = $state(false);
+  let roomyCapsules = $state(false);
 
   /** Re-applies the overlay bar after a layout knob changed. */
   async function applyBarLayout() {
@@ -98,6 +106,14 @@
   });
   onDestroy(() => listener?.unregister());
 
+  /** Surface props for the glass-wrapped demo components. */
+  function surface() {
+    return {
+      glassStyle: clearGlass ? 'clear' : 'regular',
+      ...(roomyCapsules ? { padding: { top: 16, bottom: 16, horizontal: 22 }, minHeight: 56 } : {}),
+    };
+  }
+
   async function toggleComponents() {
     if (componentsOn) {
       for (const id of COMPONENT_IDS) {
@@ -110,7 +126,7 @@
       id: 'demo-switch',
       kind: 'switch',
       anchor: 'topTrailing',
-      props: { glass: true, on: true },
+      props: { glass: true, on: true, ...surface() },
     });
     await createComponent({
       id: 'demo-avatar',
@@ -130,14 +146,14 @@
       kind: 'slider',
       anchor: 'bottomTrailing',
       dy: 96,
-      props: { glass: true, min: 0, max: 100, value: 40 },
+      props: { glass: true, min: 0, max: 100, value: 40, ...surface() },
     });
     await createComponent({
       id: 'demo-progress',
       kind: 'progress',
       anchor: 'bottomLeading',
       dy: 96,
-      props: { glass: true, value: 0.4 },
+      props: { glass: true, value: 0.4, ...surface() },
     });
     componentsOn = true;
   }
@@ -229,12 +245,38 @@
       </label>
     </div>
   {/each}
+  <p class="muted">
+    Sizes: <code>height</code> (row of items; the iOS floating capsule keeps
+    the system's), <code>itemWidth</code> (centred items) and
+    <code>itemSpacing</code>.
+  </p>
+  {#each SIZES as [key, label, min, max] (key)}
+    <div class="field">
+      <label>
+        {label}
+        <input
+          type="range"
+          {min}
+          {max}
+          step="2"
+          value={pg.tabSizing[key] ?? min}
+          onchange={(e) =>
+            run(label, async () => {
+              pg.tabSizing[key] = Number(e.currentTarget.value);
+              await applyBarLayout();
+            })}
+        />
+        {pg.tabSizing[key] ?? 'default'}
+      </label>
+    </div>
+  {/each}
   <button
     onclick={() =>
-      run('padding: defaults', async () => {
+      run('bar layout: defaults', async () => {
         pg.tabPadding = { top: null, bottom: null, horizontal: null };
+        pg.tabSizing = { height: null, itemWidth: null, itemSpacing: null };
         await applyBarLayout();
-      })}>Default padding</button
+      })}>Default padding &amp; sizes</button
   >
   {#if pg.safe}
     <p class="muted">
@@ -344,6 +386,16 @@
       circular avatar image over the page. The slider drives the progress
       bar natively.
     </p>
+    <div class="field">
+      <label>
+        <input type="checkbox" bind:checked={clearGlass} disabled={componentsOn} /> Clear glass
+        (<code>glassStyle</code>)
+      </label>
+      <label>
+        <input type="checkbox" bind:checked={roomyCapsules} disabled={componentsOn} /> Roomy capsules
+        (<code>padding</code>, <code>minHeight</code>)
+      </label>
+    </div>
     <button onclick={() => run('components', toggleComponents)}>
       {componentsOn ? 'Remove components' : 'Spawn components'}
     </button>

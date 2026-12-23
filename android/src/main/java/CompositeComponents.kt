@@ -75,7 +75,7 @@ private object GlassRenderer : ComponentRenderer {
     override fun Render(state: ComponentState, ctx: RenderContext, modifier: Modifier) {
         val props = state.props
         val shape = RoundedCornerShape(cssDp(props.cornerRadius, 18.dp).coerceAtLeast(0.dp))
-        Box(modifier.glass(shape = shape, tint = parseHexColor(props.tint)))
+        Box(modifier.glass(shape = shape, tint = parseHexColor(props.tint), clear = props.glassStyle == "clear"))
     }
 }
 
@@ -267,7 +267,10 @@ private object TabBarRenderer : ComponentRenderer {
         val shape = CapsuleShape(Dp.Infinity)
         val count = items.size.coerceAtLeast(1)
         // The registry already wraps `glass: true` in a capsule; don't double it.
-        val ownGlass = if (props.glass == true) Modifier else Modifier.glass(shape, parseHexColor(props.tint))
+        val ownGlass =
+            if (props.glass == true) Modifier else Modifier.glass(shape, parseHexColor(props.tint), clear = props.glassStyle == "clear")
+        val itemWidth = cssDp(props.itemWidth, COMPOSITE_TAB_ITEM_WIDTH)
+        val spacing = cssDp(props.itemSpacing, 0.dp)
 
         Row(
             modifier = modifier
@@ -275,7 +278,7 @@ private object TabBarRenderer : ComponentRenderer {
                     val w = if (c.hasFixedWidth) {
                         c.maxWidth
                     } else {
-                        (COMPOSITE_TAB_ITEM_WIDTH * count).roundToPx().coerceIn(c.minWidth, c.maxWidth)
+                        (itemWidth * count + spacing * (count - 1)).roundToPx().coerceIn(c.minWidth, c.maxWidth)
                     }
                     val h = if (c.hasFixedHeight) {
                         c.maxHeight
@@ -287,14 +290,15 @@ private object TabBarRenderer : ComponentRenderer {
                 }
                 .then(ownGlass)
                 .padding(4.dp),
-            horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
+            horizontalArrangement =
+                if (centered) Arrangement.spacedBy(spacing, Alignment.CenterHorizontally) else Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (item in items) {
                 key(item.id) {
                     val isSelected = item.id == selected
                     val color = if (isSelected) accent else inactive
-                    val sizing = if (centered) Modifier.width(COMPOSITE_TAB_ITEM_WIDTH) else Modifier.weight(1f)
+                    val sizing = if (centered) Modifier.width(itemWidth) else Modifier.weight(1f)
                     Column(
                         modifier = sizing
                             .fillMaxHeight()

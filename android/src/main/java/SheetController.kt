@@ -43,7 +43,8 @@ internal class SheetCallbacks(
 
 /** `presentSheet` presentation options (defaults match iOS: both detents, grabber, dismissible). */
 internal data class SheetOptions(
-    val detents: List<String>? = null,
+    /** `"half"`, `"full"` or a height in CSS px (Number). */
+    val detents: List<Any>? = null,
     val grabber: Boolean = true,
     val cornerRadius: Double? = null,
     val dismissible: Boolean = true,
@@ -83,18 +84,7 @@ internal class SheetController(
         dialog.setOnDismissListener { callbacks.onDismissed() }
         // Also makes the sheet non-hideable by dragging (BottomSheetDialog ties the two).
         dialog.setCancelable(options.dismissible)
-        val behavior = dialog.behavior
-        val detents = options.detents
-        when {
-            // Large only: open expanded and skip the half-height stop.
-            detents == listOf("large") -> {
-                behavior.skipCollapsed = true
-                behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-            }
-            // Medium only: never taller than half the screen.
-            detents == listOf("medium") ->
-                behavior.maxHeight = activity.resources.displayMetrics.heightPixels / 2
-        }
+        applyDetents(activity)
         options.cornerRadius?.let { radius ->
             dialog.setOnShowListener {
                 val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
@@ -109,6 +99,34 @@ internal class SheetController(
             }
         }
         render(rows)
+    }
+
+    /**
+     * BottomSheetBehavior has two resting heights: the smallest detent becomes
+     * the collapsed (peek) height and the largest caps the expanded height
+     * (`full` = no cap). One detent opens expanded at that height.
+     */
+    private fun applyDetents(activity: Activity) {
+        val metrics = activity.resources.displayMetrics
+        val screen = metrics.heightPixels
+        // px; Int.MAX_VALUE = full.
+        val heights = (options.detents ?: listOf("half", "full")).mapNotNull {
+            when (it) {
+                "half" -> screen / 2
+                "full" -> Int.MAX_VALUE
+                is Number -> (it.toDouble() * metrics.density).toInt().coerceIn(1, screen)
+                else -> null
+            }
+        }.ifEmpty { listOf(screen / 2, Int.MAX_VALUE) }.sorted()
+        val behavior = dialog.behavior
+        val largest = heights.last()
+        if (largest != Int.MAX_VALUE) behavior.maxHeight = largest
+        if (heights.size == 1) {
+            behavior.skipCollapsed = true
+            behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        } else {
+            behavior.peekHeight = heights.first().coerceAtMost(screen)
+        }
     }
 
     val isShowing: Boolean

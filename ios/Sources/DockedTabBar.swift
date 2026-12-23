@@ -11,7 +11,7 @@
 import UIKit
 
 final class DockedTabBar: UIView {
-    /// Height of the item row, excluding the home-indicator inset.
+    /// Default height of the item row, excluding the home-indicator inset.
     static let rowHeight: CGFloat = 50
 
     /// Called with the index of a tapped item.
@@ -26,8 +26,10 @@ final class DockedTabBar: UIView {
     private let separator = UIView()
     private var buttons: [DockedTabButton] = []
 
-    /// Width of one item when the row is centred instead of filling the bar.
+    /// Default width of one item when the row is centred instead of filling the bar.
     static let centeredItemWidth: CGFloat = 88
+    private var itemWidth: CGFloat = centeredItemWidth
+    private var stackHeight: NSLayoutConstraint!
     private var stackTop: NSLayoutConstraint!
     private var stackBottom: NSLayoutConstraint!
     private var stackFillWidth: NSLayoutConstraint!
@@ -52,6 +54,7 @@ final class DockedTabBar: UIView {
         stackBottom = stack.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
         stackFillWidth = stack.widthAnchor.constraint(equalTo: guide.widthAnchor)
         stackCenteredWidth = stack.widthAnchor.constraint(equalToConstant: 0)
+        stackHeight = stack.heightAnchor.constraint(equalToConstant: Self.rowHeight)
         NSLayoutConstraint.activate([
             separator.topAnchor.constraint(equalTo: topAnchor),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -62,7 +65,7 @@ final class DockedTabBar: UIView {
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor),
             stackFillWidth,
-            stack.heightAnchor.constraint(equalToConstant: Self.rowHeight),
+            stackHeight,
             stackBottom,
         ])
         accessibilityTraits = .tabBar
@@ -70,8 +73,15 @@ final class DockedTabBar: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Space above / below the row, side inset, and `itemPositioning`.
-    func setLayout(top: CGFloat, bottom: CGFloat, horizontal: CGFloat, positioning: String?) {
+    /// Space above / below the row, side inset, `itemPositioning`, row height,
+    /// centred item width and item spacing (nil = default).
+    func setLayout(
+        top: CGFloat, bottom: CGFloat, horizontal: CGFloat, positioning: String?,
+        height: CGFloat? = nil, itemWidth: CGFloat? = nil, itemSpacing: CGFloat? = nil
+    ) {
+        stackHeight.constant = height ?? Self.rowHeight
+        self.itemWidth = itemWidth ?? Self.centeredItemWidth
+        stack.spacing = itemSpacing ?? 0
         stackTop.constant = top
         stackBottom.constant = -bottom
         horizontalPadding = horizontal
@@ -86,7 +96,8 @@ final class DockedTabBar: UIView {
             positioning == "centered"
             || (positioning != "fill" && traitCollection.horizontalSizeClass == .regular)
         stackFillWidth.constant = -2 * horizontalPadding
-        stackCenteredWidth.constant = CGFloat(buttons.count) * Self.centeredItemWidth
+        let count = CGFloat(buttons.count)
+        stackCenteredWidth.constant = count * itemWidth + max(0, count - 1) * stack.spacing
         stackFillWidth.isActive = !centered
         stackCenteredWidth.isActive = centered
     }
