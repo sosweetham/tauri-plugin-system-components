@@ -11,6 +11,10 @@
     updateComponent,
     removeComponent,
     onComponentEvent,
+    APPEARANCES,
+    TAB_BAR_STYLES,
+    ITEM_POSITIONINGS,
+    PADDING_EDGES,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import {
     pg,
@@ -24,21 +28,17 @@
     isMobile,
   } from '../playground.svelte.js';
 
-  const THEMES = [
-    ['system', 'System'],
-    ['light', 'Light'],
-    ['dark', 'Dark'],
-  ];
-  const TAB_STYLES = [
-    ['floating', 'Floating pill'],
-    ['docked', 'Solid bar'],
-  ];
-  const POSITIONS = [
-    ['automatic', 'Automatic'],
-    ['fill', 'Fill'],
-    ['centered', 'Centered'],
-  ];
-  const PADDING_EDGES = ['top', 'bottom', 'horizontal'];
+  // The values come from the plugin; only the wording is this app's.
+  const LABELS = {
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
+    floating: 'Floating pill',
+    docked: 'Solid bar',
+    automatic: 'Automatic',
+    fill: 'Fill',
+    centered: 'Centered',
+  };
   const SIZES = [
     ['height', 'height', 32, 96],
     ['itemWidth', 'item width', 48, 140],
@@ -180,7 +180,7 @@
     and status-bar icons (<code>setAppearance</code>).
   </p>
   <div class="choices" role="group" aria-label="Theme">
-    {#each THEMES as [value, label] (value)}
+    {#each APPEARANCES.map((v) => [v, LABELS[v]]) as [value, label] (value)}
       <button
         aria-pressed={pg.theme === value}
         onclick={() => run(`theme: ${label}`, () => setTheme(value))}>{label}</button
@@ -198,7 +198,7 @@
     {/if}
   </p>
   <div class="choices" role="group" aria-label="Tab bar style">
-    {#each TAB_STYLES as [value, label] (value)}
+    {#each TAB_BAR_STYLES.map((v) => [v, LABELS[v]]) as [value, label] (value)}
       <button
         aria-pressed={pg.tabStyle === value}
         onclick={() =>
@@ -214,7 +214,7 @@
     the bottom safe area; top does not apply.
   </p>
   <div class="choices" role="group" aria-label="Item positioning">
-    {#each POSITIONS as [value, label] (value)}
+    {#each ITEM_POSITIONINGS.map((v) => [v, LABELS[v]]) as [value, label] (value)}
       <button
         aria-pressed={pg.itemPositioning === value}
         onclick={() =>

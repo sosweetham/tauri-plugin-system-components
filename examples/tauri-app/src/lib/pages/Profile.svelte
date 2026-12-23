@@ -7,6 +7,7 @@
     onSheetField,
     onSheetSubmit,
     onSheetDismissed,
+    SHEET_HEIGHTS,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import { currentAvatar, isMobile } from '../playground.svelte.js';
 
@@ -23,13 +24,11 @@
   let closingAfterSave = false;
 
   // Presentation options for the sheet.
-  const DETENTS = [
-    ['half,full', 'Half + full'],
-    ['full', 'Full only'],
-    ['half', 'Half only'],
-    ['320,full', '320 px + full'],
-  ];
-  let detents = $state('half,full');
+  // Height sets to try: all named heights, each alone, and a custom height.
+  const DETENT_SETS = [[...SHEET_HEIGHTS], ...SHEET_HEIGHTS.map((h) => [h]), [320, 'full']];
+  const detentLabel = (set) =>
+    set.map((d) => (typeof d === 'number' ? `${d} px` : d)).join(' + ') + (set.length === 1 ? ' only' : '');
+  let detents = $state(DETENT_SETS[0]);
   let grabber = $state(true);
   let dismissible = $state(true);
   let cornerRadius = $state(24);
@@ -44,7 +43,7 @@
       await presentSheet({
         id: SHEET,
         tint: '#4facfe',
-        detents: detents.split(',').map((d) => (Number.isNaN(Number(d)) ? d : Number(d))),
+        detents,
         grabber,
         dismissible,
         cornerRadius,
@@ -134,8 +133,8 @@
   </p>
   {#if nativeBar && isMobile}
     <div class="choices" role="group" aria-label="Sheet heights">
-      {#each DETENTS as [value, label] (value)}
-        <button aria-pressed={detents === value} onclick={() => (detents = value)}>{label}</button>
+      {#each DETENT_SETS as set (set.join())}
+        <button aria-pressed={detents === set} onclick={() => (detents = set)}>{detentLabel(set)}</button>
       {/each}
     </div>
     <div class="field">

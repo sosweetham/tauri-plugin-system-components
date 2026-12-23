@@ -212,6 +212,22 @@ Other commands: `removeTabBar`, `showTabBar`, `hideTabBar`,
 `selectTab(id)` (no event, mirrors AppKit/UIKit), `setBadge(id, value?)`
 (iOS and Android), `clearWindowGlass`.
 
+### Allowed values
+
+Every option that takes a fixed set of values has an exported list, and its
+type is derived from that list: `APPEARANCES`, `TAB_BAR_LAYOUTS`,
+`TAB_BAR_STYLES`, `ITEM_POSITIONINGS`, `SHEET_HEIGHTS`, `SHEET_ROW_KINDS`,
+`COMPONENT_KINDS`, `COMPONENT_ANCHORS`, `CONTAINER_AXES`,
+`CONTAINER_ALIGNMENTS`, `GLASS_STYLES`, `NAVIGATION_PLACEMENTS`,
+`COMPONENT_EVENTS` and `PADDING_EDGES`. Build pickers or validate input from
+them instead of repeating the strings:
+
+```ts
+import { APPEARANCES, setAppearance } from '@sosweetham/tauri-plugin-system-components-api';
+
+for (const appearance of APPEARANCES) addButton(appearance, () => setAppearance(appearance));
+```
+
 ### Tab bar style
 
 The overlay bar floats as a capsule by default (Liquid Glass on iOS 26). Pass
