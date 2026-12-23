@@ -61,8 +61,12 @@ internal class SheetController(
     tint: String?,
     rows: List<SheetRowArg>,
     private val callbacks: SheetCallbacks,
-    private val options: SheetOptions = SheetOptions(),
+    private var options: SheetOptions = SheetOptions(),
 ) {
+    private val activity = activity
+    private val handle = com.google.android.material.bottomsheet.BottomSheetDragHandleView(
+        AppearanceOverride.themedContext(activity, MATERIAL_THEME),
+    )
     private val ctx = AppearanceOverride.themedContext(activity, MATERIAL_THEME)
     private val accent: Int = parseHexColor(tint) ?: DEFAULT_ACCENT
     /** Live form state by row id — seeded from initial values, emitted on submit. */
@@ -76,29 +80,34 @@ internal class SheetController(
 
     init {
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        if (options.grabber) {
-            root.addView(com.google.android.material.bottomsheet.BottomSheetDragHandleView(ctx))
-        }
+        root.addView(handle)
         root.addView(ScrollView(ctx).apply { addView(container) })
         dialog.setContentView(root)
         dialog.setOnDismissListener { callbacks.onDismissed() }
-        // Also makes the sheet non-hideable by dragging (BottomSheetDialog ties the two).
-        dialog.setCancelable(options.dismissible)
-        applyDetents(activity)
-        options.cornerRadius?.let { radius ->
-            dialog.setOnShowListener {
-                val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                val bg = sheet?.background as? com.google.android.material.shape.MaterialShapeDrawable
-                if (bg != null) {
-                    val px = (radius * activity.resources.displayMetrics.density).toFloat()
-                    bg.shapeAppearanceModel = bg.shapeAppearanceModel.toBuilder()
-                        .setTopLeftCornerSize(px)
-                        .setTopRightCornerSize(px)
-                        .build()
-                }
-            }
-        }
+        dialog.setOnShowListener { applyCornerRadius() }
+        applyOptions(options)
         render(rows)
+    }
+
+    /** Presentation options; also applied to a sheet already on screen. */
+    fun applyOptions(next: SheetOptions) {
+        options = next
+        handle.visibility = if (next.grabber) View.VISIBLE else View.GONE
+        // Also makes the sheet non-hideable by dragging (BottomSheetDialog ties the two).
+        dialog.setCancelable(next.dismissible)
+        applyDetents(activity)
+        if (dialog.isShowing) applyCornerRadius()
+    }
+
+    private fun applyCornerRadius() {
+        val radius = options.cornerRadius ?: return
+        val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        val bg = sheet?.background as? com.google.android.material.shape.MaterialShapeDrawable ?: return
+        val px = (radius.coerceAtLeast(0.0) * activity.resources.displayMetrics.density).toFloat()
+        bg.shapeAppearanceModel = bg.shapeAppearanceModel.toBuilder()
+            .setTopLeftCornerSize(px)
+            .setTopRightCornerSize(px)
+            .build()
     }
 
     /**
@@ -120,11 +129,13 @@ internal class SheetController(
         }.ifEmpty { listOf(screen / 2, Int.MAX_VALUE) }.sorted()
         val behavior = dialog.behavior
         val largest = heights.last()
-        if (largest != Int.MAX_VALUE) behavior.maxHeight = largest
+        // -1 = no cap (BottomSheetBehavior's default).
+        behavior.maxHeight = if (largest == Int.MAX_VALUE) -1 else largest
         if (heights.size == 1) {
             behavior.skipCollapsed = true
             behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         } else {
+            behavior.skipCollapsed = false
             behavior.peekHeight = heights.first().coerceAtMost(screen)
         }
     }

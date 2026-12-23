@@ -387,7 +387,11 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
             ids.append(accId)
         }
         dockedBar.setItems(
-            barItems.map { DockedTabBar.Item(title: $0.title ?? "", image: $0.image, badge: $0.badgeValue) },
+            barItems.enumerated().map { index, item in
+                DockedTabBar.Item(
+                    title: item.title ?? "", image: item.image, badge: item.badgeValue,
+                    accessibilityName: index < ids.count ? ids[index] : nil)
+            },
             selected: nil)
         let animated = !(tabBar.items?.isEmpty ?? true)
         tabBar.setItems(barItems, animated: animated)

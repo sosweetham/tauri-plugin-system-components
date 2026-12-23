@@ -230,7 +230,9 @@ for (const appearance of APPEARANCES) addButton(appearance, () => setAppearance(
 
 ### Tab bar style
 
-The overlay bar floats as a capsule by default (Liquid Glass on iOS 26). Pass
+The overlay bar floats as a capsule by default: Liquid Glass on iOS 26 and a
+translucent Material capsule on Android. iOS 14–25 has no floating tab bar and
+shows the classic full-width translucent `UITabBar` instead. Pass
 `style: 'docked'` for a solid, full-width bar on the bottom edge instead; it
 extends under the home indicator or system navigation bar, and an `accessory`
 becomes its last item. iOS builds it from UIKit controls, because a standalone
@@ -264,7 +266,8 @@ await configureTabBar({
 ### Sheets
 
 `presentSheet` renders `rows` natively (Liquid Glass on iOS, Material on
-Android). Presentation options, on both platforms:
+Android). Presentation options, on Android and iOS 15+ (iOS 14 shows a plain
+modal that ignores them, apart from `dismissible`):
 
 | Option | Default | |
 |---|---|---|

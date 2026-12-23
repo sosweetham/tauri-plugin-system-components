@@ -207,6 +207,9 @@
       >
     {/each}
   </div>
+  <!-- Positioning, padding and sizes go to the native bar only; the HTML
+       fallback bar (Windows/Linux) has its own fixed layout. -->
+  {#if nativeBar}
   <p class="muted">
     Item positioning (<code>itemPositioning</code>) and bar padding
     (<code>padding</code>, CSS px). Docked: space above and below the items
@@ -278,6 +281,12 @@
         await applyBarLayout();
       })}>Default padding &amp; sizes</button
   >
+  {:else}
+    <p class="muted">
+      Item positioning, padding and sizes apply to the native bar (iOS,
+      Android, macOS).
+    </p>
+  {/if}
   {#if pg.safe}
     <p class="muted">
       Safe area (CSS px, from <code>getSafeAreaInsets</code>): top {pg.safe.top}

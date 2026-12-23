@@ -36,7 +36,8 @@ final class ComponentTabBar: UITabBar, UITabBarDelegate {
         itemPositioning: String?, itemWidth: Double? = nil, itemSpacing: Double? = nil,
         onSelect: @escaping (String) -> Void
     ) {
-        slotWidth = itemWidth.map { CGFloat($0) } ?? Self.defaultItemWidth
+        // 0 (or less) means "the system's width" for UIKit; keep the default slot then.
+        slotWidth = itemWidth.flatMap { $0 > 0 ? CGFloat($0) : nil } ?? Self.defaultItemWidth
         // 0 = the system's own width / spacing.
         self.itemWidth = itemWidth.map { CGFloat($0) } ?? 0
         self.itemSpacing = itemSpacing.map { CGFloat($0) } ?? 0

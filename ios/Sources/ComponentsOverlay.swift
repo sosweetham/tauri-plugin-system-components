@@ -273,7 +273,9 @@ final class ComponentsOverlayController: UIViewController {
     // MARK: layout helpers
 
     private func wrapInGlassCapsule(_ control: UIView, props: ComponentPropsArgs?) -> UIView {
-        let capsule = GlassCapsuleView(effect: makeGlassEffect(style: props?.glassStyle))
+        let capsule = GlassCapsuleView(
+            effect: makeGlassEffect(
+                style: props?.glassStyle, tint: props?.tint.flatMap(ColorUtil.from(hex:))))
         if let radius = props?.cornerRadius { capsule.maxCornerRadius = CGFloat(radius) }
         let vTop = CGFloat(props?.padding?.top ?? 10)
         let vBottom = CGFloat(props?.padding?.bottom ?? 10)

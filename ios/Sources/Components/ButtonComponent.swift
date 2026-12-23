@@ -87,6 +87,12 @@ enum ButtonComponent: ComponentBuilder {
             if let tint = props?.tint.flatMap(ColorUtil.from(hex:)) {
                 control.backgroundColor = tint
             }
+            if let padding = props?.padding {
+                // iOS 14: no UIButton.Configuration; the legacy insets do the same job.
+                control.contentEdgeInsets = UIEdgeInsets(
+                    top: CGFloat(padding.top ?? 0), left: CGFloat(padding.horizontal ?? 0),
+                    bottom: CGFloat(padding.bottom ?? 0), right: CGFloat(padding.horizontal ?? 0))
+            }
             control.addAction(
                 UIAction { _ in emit(id, "click", nil, nil, nil) }, for: .touchUpInside)
             return control

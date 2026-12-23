@@ -216,13 +216,14 @@ internal class TabBarController(
         }
         tint = parseHexColor(args.tint)
         docked = newMode == Mode.OVERLAY && args.isDocked
-        padTop = args.padding?.top?.toFloat()
-        padBottom = args.padding?.bottom?.toFloat()
-        padHorizontal = args.padding?.horizontal?.toFloat()
+        // Negative values would throw inside Modifier.padding: clamp to 0.
+        padTop = args.padding?.top?.toFloat()?.coerceAtLeast(0f)
+        padBottom = args.padding?.bottom?.toFloat()?.coerceAtLeast(0f)
+        padHorizontal = args.padding?.horizontal?.toFloat()?.coerceAtLeast(0f)
         itemPositioning = args.itemPositioning
-        barHeight = args.height?.toFloat()
-        itemWidth = args.itemWidth?.toFloat()
-        itemSpacing = args.itemSpacing?.toFloat()
+        barHeight = args.height?.toFloat()?.coerceAtLeast(0f)
+        itemWidth = args.itemWidth?.toFloat()?.takeIf { it > 0f }
+        itemSpacing = args.itemSpacing?.toFloat()?.coerceAtLeast(0f)
         accessory =
             if (newMode == Mode.OVERLAY) {
                 args.accessory?.let {

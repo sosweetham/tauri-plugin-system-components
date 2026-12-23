@@ -111,12 +111,15 @@ final class DockedTabBar: UIView {
         let title: String
         let image: UIImage?
         let badge: String?
+        /// VoiceOver name when `title` is empty (the tab id).
+        var accessibilityName: String? = nil
     }
 
     func setItems(_ items: [Item], selected: Int?) {
         buttons.forEach { $0.removeFromSuperview() }
         buttons = items.enumerated().map { index, item in
-            let button = DockedTabButton(title: item.title, image: item.image)
+            let button = DockedTabButton(
+                title: item.title, image: item.image, accessibilityName: item.accessibilityName)
             button.badge = item.badge
             button.accent = accent
             button.addAction(
@@ -164,7 +167,7 @@ final class DockedTabButton: UIControl {
         }
     }
 
-    init(title: String, image: UIImage?) {
+    init(title: String, image: UIImage?, accessibilityName: String? = nil) {
         self.title = title
         super.init(frame: .zero)
         icon.image = image
@@ -200,7 +203,7 @@ final class DockedTabButton: UIControl {
             badgeLabel.centerYAnchor.constraint(equalTo: icon.topAnchor, constant: 2),
         ])
         isAccessibilityElement = true
-        accessibilityLabel = title.isEmpty ? nil : title
+        accessibilityLabel = title.isEmpty ? accessibilityName : title
         accessibilityTraits = .button
         refreshColors()
     }

@@ -28,7 +28,8 @@
   const DETENT_SETS = [[...SHEET_HEIGHTS], ...SHEET_HEIGHTS.map((h) => [h]), [320, 'full']];
   const detentLabel = (set) =>
     set.map((d) => (typeof d === 'number' ? `${d} px` : d)).join(' + ') + (set.length === 1 ? ' only' : '');
-  let detents = $state(DETENT_SETS[0]);
+  /** Index into DETENT_SETS ($state would proxy an array, breaking === checks). */
+  let detentIndex = $state(0);
   let grabber = $state(true);
   let dismissible = $state(true);
   let cornerRadius = $state(24);
@@ -43,7 +44,7 @@
       await presentSheet({
         id: SHEET,
         tint: '#4facfe',
-        detents,
+        detents: DETENT_SETS[detentIndex],
         grabber,
         dismissible,
         cornerRadius,
@@ -133,8 +134,8 @@
   </p>
   {#if nativeBar && isMobile}
     <div class="choices" role="group" aria-label="Sheet heights">
-      {#each DETENT_SETS as set (set.join())}
-        <button aria-pressed={detents === set} onclick={() => (detents = set)}>{detentLabel(set)}</button>
+      {#each DETENT_SETS as set, i (set.join())}
+        <button aria-pressed={detentIndex === i} onclick={() => (detentIndex = i)}>{detentLabel(set)}</button>
       {/each}
     </div>
     <div class="field">

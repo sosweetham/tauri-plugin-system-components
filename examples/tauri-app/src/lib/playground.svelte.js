@@ -104,12 +104,14 @@ export async function setTabStyle(style, selectedId, native = true) {
   if (!native || pg.layout !== 'overlay') return;
   try {
     await applyTabBar(selectedId);
-    await refreshBottomPad();
   } catch (e) {
+    // The bar refused the style, so it still shows the previous one.
     pg.tabStyle = previous;
     localStorage.setItem('tabStyle', previous);
     throw e;
   }
+  // The bar switched: a failed inset read is not a reason to roll back.
+  await refreshBottomPad();
 }
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');

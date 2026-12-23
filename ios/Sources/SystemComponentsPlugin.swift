@@ -431,6 +431,7 @@ class SystemComponentsPlugin: Plugin {
             // dismiss→present race/flicker) and we're done.
             if let existing = self.sheets[sheetId], existing.presentingViewController != nil {
                 existing.update(rows: mappedRows, tint: tintColor)
+                Self.applyPresentation(to: existing, args, host: host)
                 invoke.resolve()
                 return
             }
@@ -457,28 +458,7 @@ class SystemComponentsPlugin: Plugin {
                 self?.trigger("sheetDismissed", data: ["sheetId": sheetId])
                 self?.sheets[sheetId] = nil
             }
-            // Sheet detents / grabber are iOS 15+; iOS 14 gets a plain modal.
-            if #available(iOS 15.0, *), let pres = sheet.sheetPresentationController {
-                let screen = host.view.window?.bounds.height ?? UIScreen.main.bounds.height
-                let detents: [UISheetPresentationController.Detent] = (args.detents ?? [.named("half"), .named("full")])
-                    .compactMap {
-                        switch $0 {
-                        case .named("half"): return .medium()
-                        case .named("full"): return .large()
-                        case .named: return nil
-                        case .height(let h):
-                            if #available(iOS 16.0, *) {
-                                return .custom(identifier: .init("height-\(h)")) { _ in CGFloat(h) }
-                            }
-                            // iOS 15: no custom heights; round to the nearest named one.
-                            return CGFloat(h) < screen * 0.75 ? .medium() : .large()
-                        }
-                    }
-                pres.detents = detents.isEmpty ? [.medium(), .large()] : detents
-                pres.prefersGrabberVisible = args.grabber ?? true
-                pres.preferredCornerRadius = CGFloat(args.cornerRadius ?? 24)
-            }
-            sheet.isModalInPresentation = !(args.dismissible ?? true)
+            Self.applyPresentation(to: sheet, args, host: host)
             // Drop any stale controller stored under this id that never made it
             // on screen, then register the new one.
             self.sheets[sheetId]?.dismiss(animated: false)
@@ -525,6 +505,50 @@ class SystemComponentsPlugin: Plugin {
             presentWhenClear(0)
             invoke.resolve()
         }
+    }
+
+    /// Detents, grabber, corner radius and dismissibility; animated on a sheet
+    /// already on screen. Sheet presentation options are iOS 15+ (iOS 14 shows
+    /// a plain modal).
+    private static func applyPresentation(
+        to sheet: UIViewController, _ args: PresentSheetArgs, host: UIViewController
+    ) {
+        sheet.isModalInPresentation = !(args.dismissible ?? true)
+        guard #available(iOS 15.0, *), let pres = sheet.sheetPresentationController else { return }
+        let screen = host.view.window?.bounds.height ?? UIScreen.main.bounds.height
+        // (approximate height for ordering, dedup key, detent): UIKit wants them
+        // smallest first.
+        let entries: [(CGFloat, String, UISheetPresentationController.Detent)] =
+            (args.detents ?? [.named("half"), .named("full")]).compactMap {
+                switch $0 {
+                case .named("half"): return (screen / 2, "half", .medium())
+                case .named("full"): return (screen, "full", .large())
+                case .named: return nil
+                case .height(let h):
+                    guard h.isFinite, h > 0 else { return nil }
+                    let height = CGFloat(h)
+                    if #available(iOS 16.0, *) {
+                        return (
+                            min(height, screen), "height-\(h)",
+                            .custom(identifier: .init("height-\(h)")) { context in
+                                min(height, context.maximumDetentValue)
+                            }
+                        )
+                    }
+                    // iOS 15: no custom heights; round to the nearest named one.
+                    return height < screen * 0.75 ? (screen / 2, "half", .medium()) : (screen, "full", .large())
+                }
+            }
+        var seen = Set<String>()
+        let detents = entries.sorted { $0.0 < $1.0 }
+            .filter { seen.insert($0.1).inserted }
+            .map(\.2)
+        let apply = {
+            pres.detents = detents.isEmpty ? [.medium(), .large()] : detents
+            pres.prefersGrabberVisible = args.grabber ?? true
+            pres.preferredCornerRadius = CGFloat(args.cornerRadius ?? 24)
+        }
+        if sheet.presentingViewController != nil { pres.animateChanges(apply) } else { apply() }
     }
 
     @objc public func dismissSheet(_ invoke: Invoke) throws {

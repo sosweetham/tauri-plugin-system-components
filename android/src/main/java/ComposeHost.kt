@@ -682,12 +682,12 @@ internal fun GlassCapsule(
     Box(
         modifier = modifier
             .glass(shape, parseHexColor(props.tint), clear = props.glassStyle == "clear")
-            .heightIn(min = cssDp(props.minHeight, 44.dp))
+            .heightIn(min = cssDp(props.minHeight, 44.dp).coerceAtLeast(0.dp))
             .padding(
-                start = cssDp(p?.horizontal, 14.dp),
-                end = cssDp(p?.horizontal, 14.dp),
-                top = cssDp(p?.top, 10.dp),
-                bottom = cssDp(p?.bottom, 10.dp),
+                start = cssDp(p?.horizontal, 14.dp).coerceAtLeast(0.dp),
+                end = cssDp(p?.horizontal, 14.dp).coerceAtLeast(0.dp),
+                top = cssDp(p?.top, 10.dp).coerceAtLeast(0.dp),
+                bottom = cssDp(p?.bottom, 10.dp).coerceAtLeast(0.dp),
             ),
         contentAlignment = Alignment.Center,
     ) { content() }

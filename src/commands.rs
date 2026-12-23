@@ -1,14 +1,24 @@
 use tauri::{command, AppHandle, Manager, Runtime, WebviewWindow};
 
 use crate::models::*;
-use crate::Result;
 use crate::SystemComponentsExt;
+use crate::{Error, Result};
 
 #[command]
 pub(crate) async fn configure_tab_bar<R: Runtime>(
     app: AppHandle<R>,
     options: ConfigureTabBarOptions,
 ) -> Result<()> {
+    // The docked bar and the classic iOS bar show the accessory as an item, so
+    // its id must not clash with a tab's.
+    if let Some(acc) = &options.accessory {
+        if options.items.iter().any(|item| item.id == acc.id) {
+            return Err(Error::InvalidArgument(format!(
+                "accessory id \"{}\" is also a tab id",
+                acc.id
+            )));
+        }
+    }
     app.system_components().configure_tab_bar(options)
 }
 
@@ -66,6 +76,15 @@ pub(crate) async fn present_sheet<R: Runtime>(
     app: AppHandle<R>,
     options: PresentSheetOptions,
 ) -> Result<()> {
+    for detent in options.detents.iter().flatten() {
+        if let SheetDetent::Height(h) = detent {
+            if !h.is_finite() || *h <= 0.0 {
+                return Err(Error::InvalidArgument(format!(
+                    "sheet detent height must be a positive number, got {h}"
+                )));
+            }
+        }
+    }
     app.system_components().present_sheet(options)
 }
 

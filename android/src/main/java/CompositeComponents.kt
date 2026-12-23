@@ -269,8 +269,8 @@ private object TabBarRenderer : ComponentRenderer {
         // The registry already wraps `glass: true` in a capsule; don't double it.
         val ownGlass =
             if (props.glass == true) Modifier else Modifier.glass(shape, parseHexColor(props.tint), clear = props.glassStyle == "clear")
-        val itemWidth = cssDp(props.itemWidth, COMPOSITE_TAB_ITEM_WIDTH)
-        val spacing = cssDp(props.itemSpacing, 0.dp)
+        val itemWidth = props.itemWidth?.takeIf { it > 0 }?.let { cssDp(it) } ?: COMPOSITE_TAB_ITEM_WIDTH
+        val spacing = cssDp(props.itemSpacing, 0.dp).coerceAtLeast(0.dp)
 
         Row(
             modifier = modifier
