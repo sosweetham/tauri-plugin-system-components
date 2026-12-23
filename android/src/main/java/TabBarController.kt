@@ -217,17 +217,17 @@ internal class TabBarController(
         tint = parseHexColor(args.tint)
         docked = newMode == Mode.OVERLAY && args.isDocked
         // Negative values would throw inside Modifier.padding: clamp to 0.
-        padTop = args.padding?.top?.toFloat()?.coerceAtLeast(0f)
-        padBottom = args.padding?.bottom?.toFloat()?.coerceAtLeast(0f)
-        padHorizontal = args.padding?.horizontal?.toFloat()?.coerceAtLeast(0f)
+        padTop = finiteDp(args.padding?.top)
+        padBottom = finiteDp(args.padding?.bottom)
+        padHorizontal = finiteDp(args.padding?.horizontal)
         itemPositioning = args.itemPositioning
-        barHeight = args.height?.toFloat()?.coerceAtLeast(0f)
-        itemWidth = args.itemWidth?.toFloat()?.takeIf { it > 0f }
-        itemSpacing = args.itemSpacing?.toFloat()?.coerceAtLeast(0f)
+        barHeight = finiteDp(args.height)
+        itemWidth = finiteDp(args.itemWidth)?.takeIf { it > 0f }
+        itemSpacing = finiteDp(args.itemSpacing)
         accessory =
             if (newMode == Mode.OVERLAY) {
                 args.accessory?.let {
-                    AccessoryEntry(it.id, it.sfSymbol, it.image, it.size?.toFloat(), it.gap?.toFloat())
+                    AccessoryEntry(it.id, it.sfSymbol, it.image, finiteDp(it.size), finiteDp(it.gap))
                 }
             } else {
                 null
@@ -609,6 +609,9 @@ internal class TabBarController(
             }
         }
     }
+
+    /** A CSS px option as a usable dp value: null when absent or not finite, never negative. */
+    private fun finiteDp(value: Double?): Float? = value?.toFloat()?.takeIf { it.isFinite() }?.coerceAtLeast(0f)
 
     /** `itemPositioning`: `automatic` fills compact windows and centres expanded ones. */
     private fun isCentered(): Boolean =

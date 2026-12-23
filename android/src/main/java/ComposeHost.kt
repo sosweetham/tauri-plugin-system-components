@@ -720,8 +720,13 @@ internal fun parseHexColor(hex: String?): Color? {
     }
 }
 
-/** A CSS px value from JS as dp (1 CSS px == 1 dp); [default] when null. */
-internal fun cssDp(value: Double?, default: Dp = 0.dp): Dp = value?.toFloat()?.dp ?: default
+/**
+ * A CSS px value from JS as dp (1 CSS px == 1 dp); [default] when null, or when
+ * it is not finite as a Float (huge doubles overflow to infinity, which breaks
+ * Compose measurement).
+ */
+internal fun cssDp(value: Double?, default: Dp = 0.dp): Dp =
+    value?.toFloat()?.takeIf { it.isFinite() }?.dp ?: default
 
 /** Apply `props.width` / `props.height` (CSS px) when present. For placers, not renderers. */
 internal fun Modifier.cssSize(width: Double?, height: Double?): Modifier {

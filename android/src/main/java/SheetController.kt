@@ -126,7 +126,7 @@ internal class SheetController(
                 is Number -> (it.toDouble() * metrics.density).toInt().coerceIn(1, screen)
                 else -> null
             }
-        }.ifEmpty { listOf(screen / 2, Int.MAX_VALUE) }.sorted()
+        }.distinct().ifEmpty { listOf(screen / 2, Int.MAX_VALUE) }.sorted()
         val behavior = dialog.behavior
         val largest = heights.last()
         // -1 = no cap (BottomSheetBehavior's default).
