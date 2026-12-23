@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,6 +132,11 @@ internal class TabBarController(
     private var barHidden by mutableStateOf(false)
     /** Overlay `style: "docked"`: a solid full-width bar instead of the capsule. */
     private var docked by mutableStateOf(false)
+    /** Overlay `padding` (dp; null = default) and `itemPositioning`. */
+    private var padTop by mutableStateOf<Float?>(null)
+    private var padBottom by mutableStateOf<Float?>(null)
+    private var padHorizontal by mutableStateOf<Float?>(null)
+    private var itemPositioning by mutableStateOf<String?>(null)
 
     /** Adaptive navigation-bar buttons, in creation order. */
     private val buttons = mutableStateListOf<ComponentState>()
@@ -140,7 +146,7 @@ internal class TabBarController(
 
     // ------------------------------------------------------------ measurements (px, layer coordinates)
 
-    private var layerWidthPx = 0
+    private var layerWidthPx by mutableIntStateOf(0)
     private var layerHeightPx = 0
     /** Overlay: top of the floating bar row (bar + accessory). */
     private var overlayTopPx: Float? = null
@@ -198,6 +204,10 @@ internal class TabBarController(
         }
         tint = parseHexColor(args.tint)
         docked = newMode == Mode.OVERLAY && args.isDocked
+        padTop = args.padding?.top?.toFloat()
+        padBottom = args.padding?.bottom?.toFloat()
+        padHorizontal = args.padding?.horizontal?.toFloat()
+        itemPositioning = args.itemPositioning
         accessory =
             if (newMode == Mode.OVERLAY) {
                 args.accessory?.let { AccessoryEntry(it.id, it.sfSymbol, it.image) }
@@ -236,6 +246,10 @@ internal class TabBarController(
         accessory = null
         barHidden = false
         docked = false
+        padTop = null
+        padBottom = null
+        padHorizontal = null
+        itemPositioning = null
         buttons.clear()
         lastInsets = null
         resetMeasurements()
@@ -284,7 +298,13 @@ internal class TabBarController(
                 } else {
                     // Not laid out yet (read right after configure): estimate.
                     val nav = host.pxToCss(platformNavBottomPx().toFloat())
-                    round2(if (docked) nav + ADAPTIVE_BAR_HEIGHT else nav + OVERLAY_BOTTOM_MARGIN + OVERLAY_BAR_HEIGHT)
+                    round2(
+                        if (docked) {
+                            nav + ADAPTIVE_BAR_HEIGHT + (padTop ?: 0f) + (padBottom ?: 0f)
+                        } else {
+                            nav + (padBottom ?: OVERLAY_BOTTOM_MARGIN) + OVERLAY_BAR_HEIGHT
+                        },
+                    )
                 }
             }
             Mode.ADAPTIVE -> {
@@ -428,18 +448,21 @@ internal class TabBarController(
                 enter = fadeIn(tween(FADE_MS)),
                 exit = fadeOut(tween(FADE_MS)),
             ) {
+                val horizontal = (padHorizontal ?: OVERLAY_SIDE_MARGIN).dp
+                val centered = isCentered()
                 Row(
                     modifier = Modifier
                         .windowInsetsPadding(insets)
-                        .padding(start = 16.dp, end = 16.dp, bottom = OVERLAY_BOTTOM_MARGIN.dp)
+                        .padding(start = horizontal, end = horizontal, bottom = (padBottom ?: OVERLAY_BOTTOM_MARGIN).dp)
                         .widthIn(max = 640.dp)
                         .fillMaxWidth()
                         .onGloballyPositioned { overlayTopPx = it.positionInRoot().y },
+                    horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         modifier = Modifier
-                            .weight(1f)
+                            .then(if (centered) Modifier else Modifier.weight(1f))
                             .height(OVERLAY_BAR_HEIGHT.dp)
                             .glass(CapsuleShape(Dp.Infinity))
                             .padding(4.dp),
@@ -451,6 +474,7 @@ internal class TabBarController(
                                 badge = badges[item.id],
                                 selected = item.id == selected,
                                 accent = accent,
+                                fixedWidth = if (centered) CENTERED_ITEM_WIDTH.dp else null,
                             ) {
                                 selectedId = item.id
                                 emitter.tabSelected(item.id)
@@ -505,11 +529,35 @@ internal class TabBarController(
                 enter = fadeIn(tween(FADE_MS)),
                 exit = fadeOut(tween(FADE_MS)),
             ) {
-                NavigationBar(
+                val centered = isCentered()
+                // The solid surface spans the edge and the system navigation bar;
+                // padding and positioning apply to the row of items inside it.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onGloballyPositioned { overlayTopPx = it.positionInRoot().y },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .onGloballyPositioned { overlayTopPx = it.positionInRoot().y }
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                        )
+                        .padding(
+                            start = (padHorizontal ?: 0f).dp,
+                            end = (padHorizontal ?: 0f).dp,
+                            top = (padTop ?: 0f).dp,
+                            bottom = (padBottom ?: 0f).dp,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                NavigationBar(
+                    modifier = if (centered) {
+                        Modifier.width((CENTERED_ITEM_WIDTH * items.size).dp)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    },
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
                 ) {
                     for (item in items) {
                         val isAccessory = acc != null && item.id == acc.id
@@ -527,9 +575,18 @@ internal class TabBarController(
                         )
                     }
                 }
+                }
             }
         }
     }
+
+    /** `itemPositioning`: `automatic` fills compact windows and centres expanded ones. */
+    private fun isCentered(): Boolean =
+        when (itemPositioning) {
+            "centered" -> true
+            "fill" -> false
+            else -> host.pxToCss(layerWidthPx.toFloat()) >= EXPANDED_WIDTH_DP
+        }
 
     @Composable
     private fun RowScope.OverlayTabItem(
@@ -537,6 +594,7 @@ internal class TabBarController(
         badge: String?,
         selected: Boolean,
         accent: Color,
+        fixedWidth: Dp? = null,
         onClick: () -> Unit,
     ) {
         val contentColor = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant
@@ -547,7 +605,7 @@ internal class TabBarController(
         )
         Column(
             modifier = Modifier
-                .weight(1f)
+                .then(if (fixedWidth != null) Modifier.width(fixedWidth) else Modifier.weight(1f))
                 .fillMaxHeight()
                 .clip(CapsuleShape(Dp.Infinity))
                 .background(pill)
@@ -943,6 +1001,10 @@ internal class TabBarController(
         const val OVERLAY_BAR_HEIGHT = 64f
         /** Gap between the overlay bar and the system navigation bar. */
         const val OVERLAY_BOTTOM_MARGIN = 8f
+        /** Gap between the overlay bar and the screen sides. */
+        const val OVERLAY_SIDE_MARGIN = 16f
+        /** Width of one item when `itemPositioning` centres the row. */
+        const val CENTERED_ITEM_WIDTH = 88f
         /** Material 3 NavigationBar height (excluding the system nav-bar inset). */
         const val ADAPTIVE_BAR_HEIGHT = 80.0
         /** Compact / expanded breakpoint (window width, dp). */

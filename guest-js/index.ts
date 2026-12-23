@@ -48,6 +48,21 @@ export interface ConfigureTabBarOptions {
    * on macOS.
    */
   style?: 'floating' | 'docked';
+  /**
+   * Overlay layout only: spacing around the bar, in CSS px. Unset values keep
+   * the default.
+   * - `docked`: `top` / `bottom` add space above / below the row of items
+   *   inside the solid bar (default 0); `horizontal` insets the row from the
+   *   sides (default 0).
+   * - `floating`: `horizontal` is the gap between the capsule and the screen
+   *   sides, `bottom` the gap above the bottom safe area (Android default
+   *   16 / 8; on iOS added to the system's own placement, default 0). `top`
+   *   does not apply.
+   */
+  padding?: TabBarPadding;
+  /** Overlay layout only: `fill` spreads the items across the bar, `centered`
+   * hugs them in the middle, `automatic` (default) lets the platform decide. */
+  itemPositioning?: 'fill' | 'centered' | 'automatic';
   items: TabItem[];
   /** Tab to select initially; defaults to the first item. */
   selectedId?: string;
@@ -63,6 +78,14 @@ export interface ConfigureTabBarOptions {
    * through {@link onTabSelected} with this `id`. Ignored on macOS.
    */
   accessory?: TabBarAccessory;
+}
+
+/** Spacing around the overlay tab bar, in CSS px. See
+ * {@link ConfigureTabBarOptions.padding}. */
+export interface TabBarPadding {
+  top?: number;
+  bottom?: number;
+  horizontal?: number;
 }
 
 /** Space the web content should reserve so the floating bar doesn't cover it. */
@@ -459,6 +482,16 @@ export interface PresentSheetOptions {
   /** Hex accent `#RRGGBB[AA]` for badges. */
   tint?: string;
   rows: SheetRow[];
+  /** Heights the sheet can rest at. Default `['medium', 'large']`; `['large']`
+   * opens it nearly full screen, `['medium']` keeps it at about half. */
+  detents?: ('medium' | 'large')[];
+  /** Show the drag handle at the top. Default true. */
+  grabber?: boolean;
+  /** Top corner radius in CSS px. Default 24 on iOS, Material's on Android. */
+  cornerRadius?: number;
+  /** Swiping down or tapping outside closes the sheet. Default true; `false`
+   * keeps it up until {@link dismissSheet} or a submit row closes it. */
+  dismissible?: boolean;
 }
 
 export interface SheetRowEvent {
@@ -488,9 +521,9 @@ export interface SheetSubmitEvent {
 
 /**
  * Presents a native bottom sheet whose rows are rendered natively from
- * `rows`: a Liquid Glass sheet on iOS (detents, grabber, drag-to-dismiss), a
- * Material `BottomSheetDialog` on Android (drag-to-dismiss, no configurable
- * detents). Rejects on
+ * `rows`: a Liquid Glass sheet on iOS, a Material `BottomSheetDialog` on
+ * Android. `detents`, `grabber`, `cornerRadius` and `dismissible` work on
+ * both. Rejects on
  * macOS/Windows/Linux (use an HTML sheet there). Row taps arrive through
  * {@link onSheetRow}; user dismissal through {@link onSheetDismissed}.
  */

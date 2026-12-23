@@ -55,6 +55,38 @@ pub enum TabBarStyle {
     Docked,
 }
 
+/// How a tab bar lays out its items (`UITabBar.itemPositioning` on iOS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemPositioning {
+    /// Spread across the full width.
+    Fill,
+    /// Hugged in the middle.
+    Centered,
+    /// Let the platform decide (fill on phones). The default.
+    Automatic,
+}
+
+/// Spacing around the overlay tab bar, in CSS px. Unset values keep the default.
+///
+/// - `docked`: `top` / `bottom` add space above / below the row of items inside
+///   the solid bar (default 0); `horizontal` insets the row from the sides
+///   (default 0).
+/// - `floating`: `horizontal` is the gap between the capsule and the screen
+///   sides, `bottom` the gap between the capsule and the bottom safe area
+///   (Android default 16 / 8; on iOS added to the system's own placement,
+///   default 0). `top` does not apply.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabBarPadding {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub horizontal: Option<f64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum NavigationPlacement {
@@ -73,6 +105,12 @@ pub struct ConfigureTabBarOptions {
     /// `layout: Adaptive` and on macOS.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<TabBarStyle>,
+    /// Overlay layout only: spacing around the bar. See [`TabBarPadding`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub padding: Option<TabBarPadding>,
+    /// Overlay layout only: how the items are laid out (default `Automatic`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_positioning: Option<ItemPositioning>,
     pub items: Vec<TabItem>,
     /// Tab to select initially; defaults to the first item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -140,6 +178,16 @@ pub struct SheetRow {
     pub options: Option<Vec<SheetOption>>,
 }
 
+/// A height a sheet can rest at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SheetDetent {
+    /// About half the screen.
+    Medium,
+    /// Nearly the full screen.
+    Large,
+}
+
 /// Present a native bottom sheet (Liquid Glass on iOS, Material on Android) with natively-rendered rows.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -150,6 +198,19 @@ pub struct PresentSheetOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint: Option<String>,
     pub rows: Vec<SheetRow>,
+    /// Heights the sheet can rest at, smallest first. Default: medium and large.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detents: Option<Vec<SheetDetent>>,
+    /// Show the drag handle at the top. Default true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grabber: Option<bool>,
+    /// Top corner radius, in CSS px. Default 24 on iOS, Material's on Android.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner_radius: Option<f64>,
+    /// Swiping down or tapping outside closes the sheet. Default true; false
+    /// keeps it up until `dismissSheet` (or a submit row) closes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dismissible: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -347,6 +408,8 @@ pub struct ComponentProps {
     pub items: Option<Vec<TabItem>>,
     /// Initially-selected tab id (defaults to the first).
     pub selected_id: Option<String>,
+    /// How the `tabBar` lays out its items (default `Automatic`).
+    pub item_positioning: Option<ItemPositioning>,
 
     // ── navigation-bar `button` ──────────────────────────────────────────
     /// A native menu opened by tapping the button (adaptive layout, iOS and Android).

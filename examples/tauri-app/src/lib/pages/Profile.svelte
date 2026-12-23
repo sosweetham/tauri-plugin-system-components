@@ -22,6 +22,17 @@
   /** True between a save and the dismissal it causes. */
   let closingAfterSave = false;
 
+  // Presentation options for the sheet.
+  const DETENTS = [
+    ['medium,large', 'Medium + large'],
+    ['large', 'Large only'],
+    ['medium', 'Medium only'],
+  ];
+  let detents = $state('medium,large');
+  let grabber = $state(true);
+  let dismissible = $state(true);
+  let cornerRadius = $state(24);
+
   // A native Liquid Glass sheet (iOS; Android has its own sheet) built from
   // `rows`: every row kind, with events for taps, field edits, submit and
   // dismissal.
@@ -32,6 +43,10 @@
       await presentSheet({
         id: SHEET,
         tint: '#4facfe',
+        detents: detents.split(','),
+        grabber,
+        dismissible,
+        cornerRadius,
         rows: [
           { id: 'me', kind: 'header', label: profile.name, detail: 'Tap a row, edit a field, or save', image: currentAvatar() },
           { id: 'about', kind: 'text', label: 'Rows are rendered natively from JSON; the web app only gets events.' },
@@ -117,6 +132,27 @@
     {profile.theme}{profile.birthday ? ` · birthday ${profile.birthday.slice(0, 10)}` : ''}
   </p>
   {#if nativeBar && isMobile}
+    <div class="choices" role="group" aria-label="Sheet heights">
+      {#each DETENTS as [value, label] (value)}
+        <button aria-pressed={detents === value} onclick={() => (detents = value)}>{label}</button>
+      {/each}
+    </div>
+    <div class="field">
+      <label><input type="checkbox" bind:checked={grabber} /> Grabber</label>
+      <label>
+        <input type="checkbox" bind:checked={dismissible} /> Swipe to dismiss
+      </label>
+    </div>
+    <div class="field">
+      <label>
+        Corner radius
+        <input type="range" min="0" max="40" step="2" bind:value={cornerRadius} />
+        {cornerRadius}
+      </label>
+    </div>
+    {#if !dismissible}
+      <p class="muted">Not dismissible: Save or Sign out closes it.</p>
+    {/if}
     <button onclick={openSheet}>Edit profile</button>
   {:else}
     <p class="muted">Native sheets are iOS and Android only.</p>

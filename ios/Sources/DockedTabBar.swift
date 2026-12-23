@@ -26,6 +26,15 @@ final class DockedTabBar: UIView {
     private let separator = UIView()
     private var buttons: [DockedTabButton] = []
 
+    /// Width of one item when the row is centred instead of filling the bar.
+    static let centeredItemWidth: CGFloat = 88
+    private var stackTop: NSLayoutConstraint!
+    private var stackBottom: NSLayoutConstraint!
+    private var stackFillWidth: NSLayoutConstraint!
+    private var stackCenteredWidth: NSLayoutConstraint!
+    private var horizontalPadding: CGFloat = 0
+    private var positioning: String?
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .systemBackground
@@ -37,23 +46,55 @@ final class DockedTabBar: UIView {
         addSubview(stack)
         addSubview(separator)
         let guide = safeAreaLayoutGuide
+        stackTop = stack.topAnchor.constraint(equalTo: topAnchor)
+        // The bar's own bottom is pinned to the screen edge by its parent;
+        // the row sits above the home indicator.
+        stackBottom = stack.bottomAnchor.constraint(equalTo: guide.bottomAnchor)
+        stackFillWidth = stack.widthAnchor.constraint(equalTo: guide.widthAnchor)
+        stackCenteredWidth = stack.widthAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             separator.topAnchor.constraint(equalTo: topAnchor),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             separator.heightAnchor.constraint(equalToConstant: 1 / max(1, UIScreen.main.scale)),
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            stackTop,
+            stack.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: guide.trailingAnchor),
+            stackFillWidth,
             stack.heightAnchor.constraint(equalToConstant: Self.rowHeight),
-            // The bar's own bottom is pinned to the screen edge by its parent;
-            // the row sits above the home indicator.
-            stack.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
+            stackBottom,
         ])
         accessibilityTraits = .tabBar
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Space above / below the row, side inset, and `itemPositioning`.
+    func setLayout(top: CGFloat, bottom: CGFloat, horizontal: CGFloat, positioning: String?) {
+        stackTop.constant = top
+        stackBottom.constant = -bottom
+        horizontalPadding = horizontal
+        self.positioning = positioning
+        refreshWidth()
+    }
+
+    /// `fill` spans the row; `centered` hugs fixed-width items in the middle;
+    /// `automatic` fills on compact widths and centres on regular ones (iPad).
+    private func refreshWidth() {
+        let centered =
+            positioning == "centered"
+            || (positioning != "fill" && traitCollection.horizontalSizeClass == .regular)
+        stackFillWidth.constant = -2 * horizontalPadding
+        stackCenteredWidth.constant = CGFloat(buttons.count) * Self.centeredItemWidth
+        stackFillWidth.isActive = !centered
+        stackCenteredWidth.isActive = centered
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        refreshWidth()
+    }
 
     struct Item {
         let title: String
@@ -72,6 +113,7 @@ final class DockedTabBar: UIView {
             stack.addArrangedSubview(button)
             return button
         }
+        refreshWidth()
         select(selected)
     }
 

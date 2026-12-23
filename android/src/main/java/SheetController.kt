@@ -41,6 +41,14 @@ internal class SheetCallbacks(
     val onDismissed: () -> Unit,
 )
 
+/** `presentSheet` presentation options (defaults match iOS: both detents, grabber, dismissible). */
+internal data class SheetOptions(
+    val detents: List<String>? = null,
+    val grabber: Boolean = true,
+    val cornerRadius: Double? = null,
+    val dismissible: Boolean = true,
+)
+
 /**
  * A native Material bottom sheet that renders the same row vocabulary as the iOS
  * `SheetController` (header / action / text / textfield / toggle / datetime /
@@ -52,6 +60,7 @@ internal class SheetController(
     tint: String?,
     rows: List<SheetRowArg>,
     private val callbacks: SheetCallbacks,
+    private val options: SheetOptions = SheetOptions(),
 ) {
     private val ctx = AppearanceOverride.themedContext(activity, MATERIAL_THEME)
     private val accent: Int = parseHexColor(tint) ?: DEFAULT_ACCENT
@@ -65,8 +74,40 @@ internal class SheetController(
         }
 
     init {
-        dialog.setContentView(ScrollView(ctx).apply { addView(container) })
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        if (options.grabber) {
+            root.addView(com.google.android.material.bottomsheet.BottomSheetDragHandleView(ctx))
+        }
+        root.addView(ScrollView(ctx).apply { addView(container) })
+        dialog.setContentView(root)
         dialog.setOnDismissListener { callbacks.onDismissed() }
+        // Also makes the sheet non-hideable by dragging (BottomSheetDialog ties the two).
+        dialog.setCancelable(options.dismissible)
+        val behavior = dialog.behavior
+        val detents = options.detents
+        when {
+            // Large only: open expanded and skip the half-height stop.
+            detents == listOf("large") -> {
+                behavior.skipCollapsed = true
+                behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+            }
+            // Medium only: never taller than half the screen.
+            detents == listOf("medium") ->
+                behavior.maxHeight = activity.resources.displayMetrics.heightPixels / 2
+        }
+        options.cornerRadius?.let { radius ->
+            dialog.setOnShowListener {
+                val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                val bg = sheet?.background as? com.google.android.material.shape.MaterialShapeDrawable
+                if (bg != null) {
+                    val px = (radius * activity.resources.displayMetrics.density).toFloat()
+                    bg.shapeAppearanceModel = bg.shapeAppearanceModel.toBuilder()
+                        .setTopLeftCornerSize(px)
+                        .setTopRightCornerSize(px)
+                        .build()
+                }
+            }
+        }
         render(rows)
     }
 

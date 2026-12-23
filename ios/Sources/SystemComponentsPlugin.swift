@@ -45,6 +45,16 @@ class ConfigureTabBarArgs: Decodable {
     let accessory: AccessoryArgs?
     /// Overlay layout: "floating" (default) or "docked".
     let style: String?
+    /// Overlay layout: spacing around the bar, in points.
+    let padding: TabBarPaddingArgs?
+    /// Overlay layout: "fill" | "centered" | "automatic".
+    let itemPositioning: String?
+}
+
+class TabBarPaddingArgs: Decodable {
+    let top: Double?
+    let bottom: Double?
+    let horizontal: Double?
 }
 
 class SetAppearanceArgs: Decodable {
@@ -91,6 +101,14 @@ class PresentSheetArgs: Decodable {
     let id: String
     let tint: String?
     let rows: [SheetRowArgs]
+    /// "medium" | "large"; default both.
+    let detents: [String]?
+    /// Drag handle; default true.
+    let grabber: Bool?
+    /// Top corner radius in points; default 24.
+    let cornerRadius: Double?
+    /// Swipe down / tap outside closes it; default true.
+    let dismissible: Bool?
 }
 
 class DismissSheetArgs: Decodable {
@@ -192,6 +210,9 @@ class SystemComponentsPlugin: Plugin {
             // Idempotent: reconfiguring updates the mounted bar in place.
             let overlay = self.overlay ?? self.mount(on: host)
             overlay.setDocked(args.style == "docked")
+            overlay.applyLayout(
+                top: args.padding?.top, bottom: args.padding?.bottom,
+                horizontal: args.padding?.horizontal, itemPositioning: args.itemPositioning)
             overlay.apply(items: args.items, selectedId: args.selectedId)
             overlay.applyTint(args.tint.flatMap(ColorUtil.from(hex:)))
             if let acc = args.accessory {
@@ -410,10 +431,19 @@ class SystemComponentsPlugin: Plugin {
             }
             // Sheet detents / grabber are iOS 15+; iOS 14 gets a plain modal.
             if #available(iOS 15.0, *), let pres = sheet.sheetPresentationController {
-                pres.detents = [.medium(), .large()]
-                pres.prefersGrabberVisible = true
-                pres.preferredCornerRadius = 24
+                let detents: [UISheetPresentationController.Detent] = (args.detents ?? ["medium", "large"])
+                    .compactMap {
+                        switch $0 {
+                        case "medium": return .medium()
+                        case "large": return .large()
+                        default: return nil
+                        }
+                    }
+                pres.detents = detents.isEmpty ? [.medium(), .large()] : detents
+                pres.prefersGrabberVisible = args.grabber ?? true
+                pres.preferredCornerRadius = CGFloat(args.cornerRadius ?? 24)
             }
+            sheet.isModalInPresentation = !(args.dismissible ?? true)
             // Drop any stale controller stored under this id that never made it
             // on screen, then register the new one.
             self.sheets[sheetId]?.dismiss(animated: false)

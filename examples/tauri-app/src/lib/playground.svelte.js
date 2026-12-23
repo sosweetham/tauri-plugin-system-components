@@ -31,6 +31,10 @@ export const pg = $state({
   theme: localStorage.getItem('theme') ?? 'system',
   /** overlay bar look: 'floating' (pill) or 'docked' (solid full-width bar) */
   tabStyle: localStorage.getItem('tabStyle') ?? 'floating',
+  /** overlay bar spacing (CSS px); null keeps the plugin default */
+  tabPadding: { top: null, bottom: null, horizontal: null },
+  /** overlay bar items: 'automatic' | 'fill' | 'centered' */
+  itemPositioning: 'automatic',
   /** bottom padding (px) the overlay bar covers, from getTabBarInsets */
   bottomPad: 0,
   /** native safe-area insets (CSS px); null until read, and on desktop */
@@ -72,6 +76,10 @@ export async function applyTabBar(selectedId) {
     tint: pg.tabTint || undefined,
     layout: pg.layout,
     style: pg.tabStyle,
+    padding: Object.fromEntries(
+      Object.entries(pg.tabPadding).filter(([, v]) => v !== null),
+    ),
+    itemPositioning: pg.itemPositioning,
   });
 }
 

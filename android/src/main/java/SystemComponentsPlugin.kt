@@ -377,6 +377,13 @@ class SystemComponentsPlugin(private val activity: Activity) : Plugin(activity) 
                         activity,
                         args.tint,
                         args.rows,
+                        options = SheetOptions(
+                            detents = args.detents,
+                            grabber = args.grabber ?: true,
+                            cornerRadius = args.cornerRadius,
+                            dismissible = args.dismissible ?: true,
+                        ),
+                        callbacks =
                         SheetCallbacks(
                             onRow = { rowId ->
                                 emit("sheetRow", payload(args.id).put("rowId", rowId))

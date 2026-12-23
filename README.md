@@ -225,6 +225,34 @@ becomes its last item. iOS builds it from UIKit controls, because a standalone
 await configureTabBar({ items, selectedId: 'home', style: 'docked' });
 ```
 
+Both overlay styles take `padding` (CSS px; unset values keep the default)
+and `itemPositioning` (`'fill' | 'centered' | 'automatic'`, default
+`automatic`: fill on phones, centred on wide windows):
+
+- **docked**: `top` / `bottom` add space above / below the row of items
+  inside the solid bar, `horizontal` insets the row from the sides. Default 0.
+- **floating**: `horizontal` is the capsule's gap from the screen sides,
+  `bottom` its gap from the bottom safe area (Android default 16 / 8; on iOS
+  added to the system's own placement, default 0). `top` does not apply.
+
+```ts
+await configureTabBar({
+  items, style: 'docked', padding: { top: 6, bottom: 4 }, itemPositioning: 'centered',
+});
+```
+
+### Sheets
+
+`presentSheet` renders `rows` natively (Liquid Glass on iOS, Material on
+Android). Presentation options, on both platforms:
+
+| Option | Default | |
+|---|---|---|
+| `detents` | `['medium', 'large']` | Heights it can rest at; `['large']` opens nearly full screen, `['medium']` stays at about half. |
+| `grabber` | `true` | Drag handle at the top. |
+| `cornerRadius` | 24 (iOS), Material's (Android) | Top corner radius, CSS px. |
+| `dismissible` | `true` | `false` blocks swipe-down and tap-outside; close it with `dismissSheet` or a submit row. |
+
 ### Light and dark
 
 `setAppearance('light' | 'dark' | 'system')` forces native UI light or dark,

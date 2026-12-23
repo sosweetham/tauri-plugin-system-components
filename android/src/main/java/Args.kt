@@ -38,6 +38,14 @@ internal class PresentSheetArgs {
     lateinit var id: String
     var tint: String? = null
     var rows: List<SheetRowArg> = emptyList()
+    /** `"medium"` / `"large"`; null = both. */
+    var detents: List<String>? = null
+    /** Drag handle; null = shown. */
+    var grabber: Boolean? = null
+    /** Top corner radius, CSS px; null = Material's. */
+    var cornerRadius: Double? = null
+    /** Swipe down / tap outside closes it; null = true. */
+    var dismissible: Boolean? = null
 }
 
 @InvokeArg
@@ -77,13 +85,22 @@ internal class ConfigureTabBarArgs {
     var tint: String? = null
     /** Overlay layout only; the plugin rejects it with `adaptive`. */
     var accessory: AccessoryArgs? = null
-    /** Not sent by the Rust layer today; accepted for parity with the tabBar component. */
+    /** Overlay layout: `"fill"`, `"centered"` or `"automatic"` (default). */
     var itemPositioning: String? = null
     /** Overlay layout: `"floating"` (default, also when null) or `"docked"`. */
     var style: String? = null
+    /** Overlay layout: spacing around the bar, CSS px. */
+    var padding: TabBarPaddingArgs? = null
 
     val isAdaptive: Boolean get() = layout == "adaptive"
     val isDocked: Boolean get() = style == "docked"
+}
+
+@InvokeArg
+internal class TabBarPaddingArgs {
+    var top: Double? = null
+    var bottom: Double? = null
+    var horizontal: Double? = null
 }
 
 @InvokeArg

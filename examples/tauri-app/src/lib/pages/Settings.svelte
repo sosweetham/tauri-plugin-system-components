@@ -20,6 +20,7 @@
     setLayout,
     setTabStyle,
     setTheme,
+    refreshBottomPad,
     isMobile,
   } from '../playground.svelte.js';
 
@@ -32,6 +33,19 @@
     ['floating', 'Floating pill'],
     ['docked', 'Solid bar'],
   ];
+  const POSITIONS = [
+    ['automatic', 'Automatic'],
+    ['fill', 'Fill'],
+    ['centered', 'Centered'],
+  ];
+  const PADDING_EDGES = ['top', 'bottom', 'horizontal'];
+
+  /** Re-applies the overlay bar after a layout knob changed. */
+  async function applyBarLayout() {
+    if (!nativeBar || pg.layout !== 'overlay') return;
+    await applyTabBar(selected);
+    await refreshBottomPad();
+  }
 
   let { glass = null, nativeBar = false, selected = 'settings' } = $props();
   let status = $state('');
@@ -177,6 +191,51 @@
       >
     {/each}
   </div>
+  <p class="muted">
+    Item positioning (<code>itemPositioning</code>) and bar padding
+    (<code>padding</code>, CSS px). Docked: space above and below the items
+    and their side inset. Floating: the capsule's gap from the sides and from
+    the bottom safe area; top does not apply.
+  </p>
+  <div class="choices" role="group" aria-label="Item positioning">
+    {#each POSITIONS as [value, label] (value)}
+      <button
+        aria-pressed={pg.itemPositioning === value}
+        onclick={() =>
+          run(`positioning: ${label}`, async () => {
+            pg.itemPositioning = value;
+            await applyBarLayout();
+          })}>{label}</button
+      >
+    {/each}
+  </div>
+  {#each PADDING_EDGES as edge (edge)}
+    <div class="field">
+      <label>
+        {edge}
+        <input
+          type="range"
+          min="0"
+          max="48"
+          step="2"
+          value={pg.tabPadding[edge] ?? 0}
+          onchange={(e) =>
+            run(`padding ${edge}`, async () => {
+              pg.tabPadding[edge] = Number(e.currentTarget.value);
+              await applyBarLayout();
+            })}
+        />
+        {pg.tabPadding[edge] ?? 'default'}
+      </label>
+    </div>
+  {/each}
+  <button
+    onclick={() =>
+      run('padding: defaults', async () => {
+        pg.tabPadding = { top: null, bottom: null, horizontal: null };
+        await applyBarLayout();
+      })}>Default padding</button
+  >
   {#if pg.safe}
     <p class="muted">
       Safe area (CSS px, from <code>getSafeAreaInsets</code>): top {pg.safe.top}

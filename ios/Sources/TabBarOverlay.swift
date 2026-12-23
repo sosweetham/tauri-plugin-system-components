@@ -48,6 +48,10 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     /// account button's leading edge when an accessory is mounted (so the bar
     /// shrinks to leave room beside it, à la Apple Music's search button).
     private var trailingFull: NSLayoutConstraint!
+    private var leadingC: NSLayoutConstraint!
+    private var bottomC: NSLayoutConstraint!
+    /// Floating capsule: extra gap from the sides (the accessory keeps its own margin).
+    private var floatingHorizontal: CGFloat = 0
     private var trailingToAccessory: NSLayoutConstraint?
     private var accessoryButton: UIButton?
     private(set) var accessoryId: String?
@@ -112,13 +116,11 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tabBar)
         trailingFull = tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        NSLayoutConstraint.activate([
-            tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            trailingFull,
-            // UITabBar self-extends its background under the home indicator
-            // when pinned to the physical bottom edge.
-            tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
+        leadingC = tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        // UITabBar self-extends its background under the home indicator
+        // when pinned to the physical bottom edge.
+        bottomC = tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        NSLayoutConstraint.activate([leadingC, trailingFull, bottomC])
         dockedBar.isHidden = true
         dockedBar.translatesAutoresizingMaskIntoConstraints = false
         dockedBar.onSelect = { [weak self] index in
@@ -142,6 +144,23 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         guard value != docked else { return }
         docked = value
         refreshVisibility()
+    }
+
+    /// `padding` and `itemPositioning` for both styles (nil keeps the default).
+    func applyLayout(top: Double?, bottom: Double?, horizontal: Double?, itemPositioning: String?) {
+        floatingHorizontal = CGFloat(horizontal ?? 0)
+        leadingC.constant = floatingHorizontal
+        trailingFull.constant = -floatingHorizontal
+        bottomC.constant = -CGFloat(bottom ?? 0)
+        switch itemPositioning {
+        case "fill": tabBar.itemPositioning = .fill
+        case "centered": tabBar.itemPositioning = .centered
+        default: tabBar.itemPositioning = .automatic
+        }
+        dockedBar.setLayout(
+            top: CGFloat(top ?? 0), bottom: CGFloat(bottom ?? 0),
+            horizontal: CGFloat(horizontal ?? 0), positioning: itemPositioning)
+        view.setNeedsLayout()
     }
 
     /// hideTabBar / showTabBar.
