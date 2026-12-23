@@ -72,6 +72,14 @@ impl<R: Runtime> SystemComponents<R> {
         mobile_command!(self, "getTabBarInsets", ())
     }
 
+    pub fn set_appearance(&self, options: SetAppearanceOptions) -> crate::Result<()> {
+        mobile_command!(self, "setAppearance", options)
+    }
+
+    pub fn get_safe_area_insets(&self) -> crate::Result<SafeAreaInsets> {
+        mobile_command!(self, "getSafeAreaInsets", ())
+    }
+
     // Sheets: UISheetPresentationController on iOS, Material BottomSheetDialog
     // on Android.
     pub fn present_sheet(&self, options: PresentSheetOptions) -> crate::Result<()> {

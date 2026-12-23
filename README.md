@@ -212,6 +212,45 @@ Other commands: `removeTabBar`, `showTabBar`, `hideTabBar`,
 `selectTab(id)` (no event, mirrors AppKit/UIKit), `setBadge(id, value?)`
 (iOS and Android), `clearWindowGlass`.
 
+### Tab bar style
+
+The overlay bar floats as a capsule by default (Liquid Glass on iOS 26). Pass
+`style: 'docked'` for a solid, full-width bar on the bottom edge instead; it
+extends under the home indicator or system navigation bar, and an `accessory`
+becomes its last item. iOS builds it from UIKit controls, because a standalone
+`UITabBar` always floats on iOS 26; Android uses a Material 3
+`NavigationBar`. Ignored with `layout: 'adaptive'` and on macOS.
+
+```ts
+await configureTabBar({ items, selectedId: 'home', style: 'docked' });
+```
+
+### Light and dark
+
+`setAppearance('light' | 'dark' | 'system')` forces native UI light or dark,
+or back to the system setting: the tab bar, components, sheets and status-bar
+icons on iOS and Android, and Tauri's app theme on desktop. Your page's own
+colours stay yours to switch. On iOS the webview's `prefers-color-scheme`
+follows the forced appearance; on Android it keeps following the system.
+
+### Safe areas
+
+Android's WebView draws under the status and navigation bars but reports `0`
+for every `env(safe-area-inset-*)`. `getSafeAreaInsets()` returns the real
+insets (status bar, cutout, home indicator, navigation bar) in CSS px on iOS
+and Android, and `onSafeAreaChanged` reports changes such as rotation. Desktop
+returns zeros.
+
+```ts
+const paint = (insets) => {
+  for (const edge of ['top', 'right', 'bottom', 'left'])
+    document.documentElement.style.setProperty(`--safe-${edge}`, `${insets[edge]}px`);
+};
+paint(await getSafeAreaInsets());
+await onSafeAreaChanged(paint);
+// CSS: padding-top: var(--safe-top, env(safe-area-inset-top));
+```
+
 `onTabSelected` subscribes to both transports under the hood — the mobile
 plugin event channel on iOS and Android, and the `system-components://tab-selected` Tauri event
 on macOS — so app code is identical everywhere.

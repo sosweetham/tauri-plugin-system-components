@@ -13,7 +13,6 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.util.Base64
 import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -54,7 +53,7 @@ internal class SheetController(
     rows: List<SheetRowArg>,
     private val callbacks: SheetCallbacks,
 ) {
-    private val ctx = ContextThemeWrapper(activity, MATERIAL_THEME)
+    private val ctx = AppearanceOverride.themedContext(activity, MATERIAL_THEME)
     private val accent: Int = parseHexColor(tint) ?: DEFAULT_ACCENT
     /** Live form state by row id — seeded from initial values, emitted on submit. */
     private val values = LinkedHashMap<String, String>()

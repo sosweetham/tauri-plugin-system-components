@@ -36,9 +36,116 @@ class SystemComponentsPlugin(private val activity: Activity) : Plugin(activity) 
     private var tabBar: TabBarController? = null
     private var components: ComponentsOverlay? = null
 
+    /** Last `safeAreaChanged` payload, to send only real changes. */
+    private var lastSafeArea: List<Double>? = null
+
     override fun load(webView: WebView) {
         super.load(webView)
-        activity.runOnUiThread { host.attachWebView(webView) }
+        activity.runOnUiThread {
+            host.attachWebView(webView)
+            // Rotation, resizing and system bars appearing all re-lay out the
+            // webview; report the safe area when it actually changed. (A window
+            // insets listener would replace the one Tauri's activity may set.)
+            webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val insets = safeAreaCss()
+                if (insets != lastSafeArea) {
+                    lastSafeArea = insets
+                    trigger("safeAreaChanged", safeAreaPayload(insets))
+                }
+            }
+        }
+    }
+
+    /** Status bar, navigation bar and cutout insets as [top, right, bottom, left] CSS px. */
+    private fun safeAreaCss(): List<Double> {
+        val insets = activity.window?.decorView?.rootWindowInsets ?: return listOf(0.0, 0.0, 0.0, 0.0)
+        val (l, t, r, b) =
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),
+                )
+                listOf(i.left, i.top, i.right, i.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                listOf(
+                    insets.systemWindowInsetLeft,
+                    insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight,
+                    insets.systemWindowInsetBottom,
+                )
+            }
+        fun css(px: Int) = Math.round(host.pxToCss(px.toFloat()) * 100.0) / 100.0
+        return listOf(css(t), css(r), css(b), css(l))
+    }
+
+    private fun safeAreaPayload(insets: List<Double>): JSObject =
+        JSObject()
+            .put("top", insets[0])
+            .put("right", insets[1])
+            .put("bottom", insets[2])
+            .put("left", insets[3])
+
+    @Command
+    fun getSafeAreaInsets(invoke: Invoke) {
+        ui(invoke) { invoke.resolve(safeAreaPayload(safeAreaCss())) }
+    }
+
+    /**
+     * Forces plugin UI light or dark (`system` follows the device): Compose
+     * layers via [AppearanceOverride], sheets opened afterwards, and the
+     * status/navigation bar icon colours. The webview's colours are the app's.
+     */
+    @Command
+    fun setAppearance(invoke: Invoke) {
+        val args = invoke.parseArgs(SetAppearanceArgs::class.java)
+        val forced =
+            when (args.appearance) {
+                "light" -> false
+                "dark" -> true
+                "system" -> null
+                else -> {
+                    invoke.reject("appearance must be light, dark or system")
+                    return
+                }
+            }
+        ui(invoke) {
+            AppearanceOverride.forcedDark = forced
+            appearanceSet = true
+            applyBarIcons(AppearanceOverride.isDark(activity))
+            if (!followingSystem) {
+                followingSystem = true
+                // Following the system: the activity handles uiMode changes itself
+                // (no recreation), so update the bar icons when dark mode flips.
+                activity.application.registerComponentCallbacks(
+                    object : android.content.ComponentCallbacks {
+                        override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+                            if (!appearanceSet || AppearanceOverride.forcedDark != null) return
+                            val night = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                            activity.runOnUiThread {
+                                applyBarIcons(night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+                            }
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onLowMemory() {}
+                    },
+                )
+            }
+            invoke.resolve()
+        }
+    }
+
+    /** setAppearance has been called: the plugin now owns the bar icon colours. */
+    private var appearanceSet = false
+    private var followingSystem = false
+
+    /** Light icons on a dark appearance, dark icons on a light one. */
+    private fun applyBarIcons(dark: Boolean) {
+        val window = activity.window ?: return
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
     }
 
     private fun tabBar(): TabBarController =

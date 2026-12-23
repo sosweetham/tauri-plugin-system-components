@@ -27,7 +27,6 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 
 /// Access to the system-components APIs on desktop.
 pub struct SystemComponents<R: Runtime> {
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     app: AppHandle<R>,
     /// Tab ids by segment index — shared with the AppKit action callback.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -104,6 +103,21 @@ impl<R: Runtime> SystemComponents<R> {
             macos::tab_bar::insets(self.window()?),
             "the native tab bar is iOS/macOS-only"
         )
+    }
+
+    /// Desktop: Tauri's app-wide theme (macOS, Windows, Linux).
+    pub fn set_appearance(&self, options: SetAppearanceOptions) -> crate::Result<()> {
+        self.app.set_theme(match options.appearance {
+            Appearance::Light => Some(tauri::Theme::Light),
+            Appearance::Dark => Some(tauri::Theme::Dark),
+            Appearance::System => None,
+        });
+        Ok(())
+    }
+
+    /// Desktop windows have no system UI over the webview.
+    pub fn get_safe_area_insets(&self) -> crate::Result<SafeAreaInsets> {
+        Ok(SafeAreaInsets::default())
     }
 
     pub fn present_sheet(&self, _options: PresentSheetOptions) -> crate::Result<()> {

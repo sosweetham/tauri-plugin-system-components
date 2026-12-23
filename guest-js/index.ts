@@ -40,6 +40,14 @@ export interface ConfigureTabBarOptions {
    * Defaults to the legacy overlay. Adaptive mode supports up to five tabs;
    * use navigation buttons instead of `accessory`. Ignored on macOS. */
   layout?: 'overlay' | 'adaptive';
+  /**
+   * Overlay layout only. `floating` (default): a capsule above the bottom edge
+   * (Liquid Glass on iOS 26). `docked`: a solid, full-width bar on the bottom
+   * edge that extends under the home indicator / system navigation bar; an
+   * `accessory` becomes its last item. Ignored with `layout: 'adaptive'` and
+   * on macOS.
+   */
+  style?: 'floating' | 'docked';
   items: TabItem[];
   /** Tab to select initially; defaults to the first item. */
   selectedId?: string;
@@ -339,6 +347,44 @@ export async function setBadge(id: string, value?: string): Promise<void> {
  */
 export async function getTabBarInsets(): Promise<TabBarInsets> {
   return await invoke('plugin:system-components|get_tab_bar_insets');
+}
+
+/** Light/dark appearance for native UI. `system` follows the OS setting. */
+export type Appearance = 'light' | 'dark' | 'system';
+
+/**
+ * Forces native UI light or dark, or back to the system setting: the tab bar,
+ * components, sheets and status-bar icons on iOS and Android, and the app
+ * theme on desktop (Tauri's `setTheme`). The webview's own colours stay
+ * yours to switch; on iOS the webview's `prefers-color-scheme` follows the
+ * forced appearance too.
+ */
+export async function setAppearance(appearance: Appearance): Promise<void> {
+  await invoke('plugin:system-components|set_appearance', { options: { appearance } });
+}
+
+/** Window edges covered by system UI, in CSS px. */
+export interface SafeAreaInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * Edges covered by the status bar, display cutout, home indicator and system
+ * navigation bar, in CSS px. Android's WebView reports `0` for every
+ * `env(safe-area-inset-*)` while drawing edge to edge, so use this there
+ * (on iOS it matches `env()`). Zero on desktop.
+ */
+export async function getSafeAreaInsets(): Promise<SafeAreaInsets> {
+  return await invoke('plugin:system-components|get_safe_area_insets');
+}
+
+/** Fires when {@link getSafeAreaInsets} would return new values (rotation,
+ * system bars changing). iOS/Android. */
+export async function onSafeAreaChanged(handler: (insets: SafeAreaInsets) => void) {
+  return addPluginListener('system-components', 'safeAreaChanged', handler);
 }
 
 /**

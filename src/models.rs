@@ -44,6 +44,17 @@ pub enum TabBarLayout {
     Adaptive,
 }
 
+/// Look of the overlay tab bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TabBarStyle {
+    /// A capsule floating above the bottom edge (Liquid Glass on iOS 26). The default.
+    Floating,
+    /// A solid, full-width bar docked to the bottom edge, extending under the
+    /// home indicator / system navigation bar. An accessory becomes its last item.
+    Docked,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum NavigationPlacement {
@@ -58,6 +69,10 @@ pub struct ConfigureTabBarOptions {
     /// Material 3 bar or rail on Android).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<TabBarLayout>,
+    /// Overlay layout only: `Floating` (default) or `Docked`. Ignored with
+    /// `layout: Adaptive` and on macOS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<TabBarStyle>,
     pub items: Vec<TabItem>,
     /// Tab to select initially; defaults to the first item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -158,6 +173,33 @@ pub struct SetBadgeOptions {
 pub struct TabBarInsets {
     /// Bar height + bottom safe area, in CSS points.
     pub bottom: f64,
+}
+
+/// Light/dark appearance for native UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Appearance {
+    Light,
+    Dark,
+    /// Follow the system setting (the default).
+    System,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetAppearanceOptions {
+    pub appearance: Appearance,
+}
+
+/// Window edges covered by system UI (status bar, display cutout, home
+/// indicator, system navigation bar), in CSS px.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafeAreaInsets {
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+    pub left: f64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

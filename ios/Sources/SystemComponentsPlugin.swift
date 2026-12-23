@@ -43,6 +43,13 @@ class ConfigureTabBarArgs: Decodable {
     let tint: String?
     /// Optional circular account button floated beside the bar.
     let accessory: AccessoryArgs?
+    /// Overlay layout: "floating" (default) or "docked".
+    let style: String?
+}
+
+class SetAppearanceArgs: Decodable {
+    /// "light" | "dark" | "system"
+    let appearance: String
 }
 
 class SelectTabArgs: Decodable {
@@ -99,10 +106,55 @@ class SystemComponentsPlugin: Plugin {
     /// Restores the layout viewport WebKit shrinks for the input accessory bar
     /// and then forgets to give back. See KeyboardViewportGuard.
     private var keyboardGuard: KeyboardViewportGuard?
+    private var safeAreaObserver: SafeAreaObserverView?
 
     @objc public override func load(webview: WKWebView) {
         self.webView = webview
         self.keyboardGuard = KeyboardViewportGuard(webView: webview)
+        let observer = SafeAreaObserverView(frame: webview.bounds)
+        observer.onChange = { [weak self] insets in
+            self?.trigger("safeAreaChanged", data: Self.payload(insets))
+        }
+        webview.addSubview(observer)
+        safeAreaObserver = observer
+    }
+
+    private static func payload(_ insets: UIEdgeInsets) -> JSObject {
+        [
+            "top": Double(insets.top), "right": Double(insets.right),
+            "bottom": Double(insets.bottom), "left": Double(insets.left),
+        ]
+    }
+
+    /// Forces every window light or dark (`.unspecified` follows the system):
+    /// bars, components and sheets are UIKit views in those windows, and the
+    /// webview's `prefers-color-scheme` follows its window too.
+    @objc public func setAppearance(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(SetAppearanceArgs.self)
+        let style: UIUserInterfaceStyle
+        switch args.appearance {
+        case "light": style = .light
+        case "dark": style = .dark
+        case "system": style = .unspecified
+        default:
+            invoke.reject("appearance must be light, dark or system")
+            return
+        }
+        DispatchQueue.main.async {
+            for scene in UIApplication.shared.connectedScenes {
+                for window in (scene as? UIWindowScene)?.windows ?? [] {
+                    window.overrideUserInterfaceStyle = style
+                }
+            }
+            invoke.resolve()
+        }
+    }
+
+    @objc public func getSafeAreaInsets(_ invoke: Invoke) {
+        DispatchQueue.main.async { [weak self] in
+            let insets = self?.webView?.window?.safeAreaInsets ?? self?.webView?.safeAreaInsets ?? .zero
+            invoke.resolve(Self.payload(insets))
+        }
     }
 
     @objc public func configureTabBar(_ invoke: Invoke) throws {
@@ -139,6 +191,7 @@ class SystemComponentsPlugin: Plugin {
             }
             // Idempotent: reconfiguring updates the mounted bar in place.
             let overlay = self.overlay ?? self.mount(on: host)
+            overlay.setDocked(args.style == "docked")
             overlay.apply(items: args.items, selectedId: args.selectedId)
             overlay.applyTint(args.tint.flatMap(ColorUtil.from(hex:)))
             if let acc = args.accessory {
@@ -435,7 +488,7 @@ class SystemComponentsPlugin: Plugin {
             UIView.transition(
                 with: overlay.view, duration: 0.25, options: .transitionCrossDissolve
             ) {
-                overlay.tabBar.isHidden = hidden
+                overlay.setBarHidden(hidden)
             }
             invoke.resolve()
         }

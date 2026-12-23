@@ -1,7 +1,6 @@
 <script>
   import { onMount } from 'svelte';
   import {
-    getTabBarInsets,
     onTabSelected,
     onTabBarLayoutChanged,
     onComponentEvent,
@@ -9,7 +8,15 @@
     setWindowGlass,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import TabBarHtml from './lib/TabBarHtml.svelte';
-  import { pg, tabs, applyTabBar, isMobile } from './lib/playground.svelte.js';
+  import {
+    pg,
+    tabs,
+    applyTabBar,
+    isMobile,
+    initTheme,
+    initSafeArea,
+    refreshBottomPad,
+  } from './lib/playground.svelte.js';
   import Home from './lib/pages/Home.svelte';
   import Gallery from './lib/pages/Gallery.svelte';
   import Profile from './lib/pages/Profile.svelte';
@@ -20,8 +27,6 @@
   let selected = $state('home');
   /** true once the native tab bar is mounted */
   let nativeBar = $state(false);
-  /** bottom padding (px) reserved for the floating native bar */
-  let bottomPad = $state(0);
   /** glass support report on desktop, null elsewhere */
   let glass = $state(null);
 
@@ -29,6 +34,8 @@
   // track its reactive reads and re-run the whole init on every change,
   // stacking duplicate tabSelected listeners.
   onMount(async () => {
+    await initTheme();
+    await initSafeArea();
     if (isMobile) {
       // Subscribe before configuring: adaptive layout reports its insets on
       // the first layout pass.
@@ -45,7 +52,7 @@
       // this platform" — the documented signal to use the HTML bar instead.
       await applyTabBar(selected);
       nativeBar = true;
-      bottomPad = (await getTabBarInsets()).bottom;
+      await refreshBottomPad();
       await onTabSelected(({ id }) => {
         selected = id;
       });
@@ -73,13 +80,13 @@
     if (nativeBar && pg.layout === 'adaptive') {
       const { top, right, bottom, left } = pg.insets;
       return `padding: ${[
-        `max(${top + 16}px, calc(24px + env(safe-area-inset-top)))`,
-        `max(${right + 20}px, calc(20px + env(safe-area-inset-right)))`,
-        `max(${bottom}px, env(safe-area-inset-bottom))`,
-        `max(${left + 20}px, calc(20px + env(safe-area-inset-left)))`,
+        `max(${top + 16}px, calc(24px + var(--safe-top)))`,
+        `max(${right + 20}px, calc(20px + var(--safe-right)))`,
+        `max(${bottom}px, var(--safe-bottom))`,
+        `max(${left + 20}px, calc(20px + var(--safe-left)))`,
       ].join(' ')}`;
     }
-    return `padding-bottom: ${nativeBar ? `${bottomPad}px` : 'calc(72px + env(safe-area-inset-bottom))'}`;
+    return `padding-bottom: ${nativeBar ? `${pg.bottomPad}px` : 'calc(80px + var(--safe-bottom))'}`;
   });
 </script>
 
@@ -100,5 +107,8 @@
 </main>
 
 {#if !nativeBar}
-  <TabBarHtml {tabs} bind:selected />
+  <TabBarHtml {tabs} docked={pg.tabStyle === 'docked'} bind:selected />
 {/if}
+
+<!-- Keeps scrolled content from showing through the status bar. -->
+<div class="status-scrim" aria-hidden="true"></div>

@@ -79,8 +79,17 @@ internal class ConfigureTabBarArgs {
     var accessory: AccessoryArgs? = null
     /** Not sent by the Rust layer today; accepted for parity with the tabBar component. */
     var itemPositioning: String? = null
+    /** Overlay layout: `"floating"` (default, also when null) or `"docked"`. */
+    var style: String? = null
 
     val isAdaptive: Boolean get() = layout == "adaptive"
+    val isDocked: Boolean get() = style == "docked"
+}
+
+@InvokeArg
+internal class SetAppearanceArgs {
+    /** `"light"`, `"dark"` or `"system"`. */
+    var appearance: String = "system"
 }
 
 @InvokeArg

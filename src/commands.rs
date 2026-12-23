@@ -49,6 +49,19 @@ pub(crate) async fn get_tab_bar_insets<R: Runtime>(app: AppHandle<R>) -> Result<
 }
 
 #[command]
+pub(crate) async fn set_appearance<R: Runtime>(
+    app: AppHandle<R>,
+    options: SetAppearanceOptions,
+) -> Result<()> {
+    app.system_components().set_appearance(options)
+}
+
+#[command]
+pub(crate) async fn get_safe_area_insets<R: Runtime>(app: AppHandle<R>) -> Result<SafeAreaInsets> {
+    app.system_components().get_safe_area_insets()
+}
+
+#[command]
 pub(crate) async fn present_sheet<R: Runtime>(
     app: AppHandle<R>,
     options: PresentSheetOptions,

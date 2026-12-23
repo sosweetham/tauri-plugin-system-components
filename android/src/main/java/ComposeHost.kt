@@ -2,6 +2,7 @@ package com.sosweetham.systemcomponents
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
@@ -556,10 +557,37 @@ internal class OverlayHost(private val activity: Activity) {
 // Theme + "glass"
 // =====================================================================
 
-/** Material 3 theme for plugin layers: dynamic colour on Android 12+, follows dark mode. */
+/**
+ * App-wide light/dark override set by `setAppearance`. `null` follows the
+ * system. Snapshot state, so every plugin layer recomposes when it changes.
+ */
+internal object AppearanceOverride {
+    var forcedDark by mutableStateOf<Boolean?>(null)
+
+    /** Whether native UI should be dark now, for non-Compose code. */
+    fun isDark(context: Context): Boolean =
+        forcedDark ?: (
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            )
+
+    /** [base] themed with [theme], with its night mode forced when overridden (for Views). */
+    fun themedContext(base: Context, theme: Int): Context {
+        val wrapper = android.view.ContextThemeWrapper(base, theme)
+        val forced = forcedDark ?: return wrapper
+        val config = Configuration(base.resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (forced) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        wrapper.applyOverrideConfiguration(config)
+        return wrapper
+    }
+}
+
+/** Material 3 theme for plugin layers: dynamic colour on Android 12+, follows dark mode
+ * (or the [AppearanceOverride]). */
 @Composable
 internal fun PluginTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = AppearanceOverride.forcedDark ?: isSystemInDarkTheme()
     val context = LocalContext.current
     val scheme =
         when {

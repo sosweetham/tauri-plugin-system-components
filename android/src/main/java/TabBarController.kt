@@ -129,6 +129,8 @@ internal class TabBarController(
     private var tint by mutableStateOf<Color?>(null)
     private var accessory by mutableStateOf<AccessoryEntry?>(null)
     private var barHidden by mutableStateOf(false)
+    /** Overlay `style: "docked"`: a solid full-width bar instead of the capsule. */
+    private var docked by mutableStateOf(false)
 
     /** Adaptive navigation-bar buttons, in creation order. */
     private val buttons = mutableStateListOf<ComponentState>()
@@ -195,6 +197,7 @@ internal class TabBarController(
             if (b != null) badges[item.id] = b
         }
         tint = parseHexColor(args.tint)
+        docked = newMode == Mode.OVERLAY && args.isDocked
         accessory =
             if (newMode == Mode.OVERLAY) {
                 args.accessory?.let { AccessoryEntry(it.id, it.sfSymbol, it.image) }
@@ -232,6 +235,7 @@ internal class TabBarController(
         tint = null
         accessory = null
         barHidden = false
+        docked = false
         buttons.clear()
         lastInsets = null
         resetMeasurements()
@@ -279,7 +283,8 @@ internal class TabBarController(
                     round2(host.pxToCss(max(0f, layerHeightPx - top)))
                 } else {
                     // Not laid out yet (read right after configure): estimate.
-                    round2(host.pxToCss(platformNavBottomPx().toFloat()) + OVERLAY_BOTTOM_MARGIN + OVERLAY_BAR_HEIGHT)
+                    val nav = host.pxToCss(platformNavBottomPx().toFloat())
+                    round2(if (docked) nav + ADAPTIVE_BAR_HEIGHT else nav + OVERLAY_BOTTOM_MARGIN + OVERLAY_BAR_HEIGHT)
                 }
             }
             Mode.ADAPTIVE -> {
@@ -406,6 +411,10 @@ internal class TabBarController(
 
     @Composable
     private fun OverlayLayout() {
+        if (docked) {
+            DockedLayout()
+            return
+        }
         val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         val items = tabs
@@ -451,6 +460,71 @@ internal class TabBarController(
                     if (acc != null) {
                         Spacer(Modifier.width(14.dp))
                         OverlayAccessory(acc)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * `style: "docked"`: a solid Material 3 NavigationBar across the bottom edge,
+     * padded for the system navigation bar. The accessory folds in as the last
+     * item (iOS does the same), reporting taps with its id.
+     */
+    @Composable
+    private fun DockedLayout() {
+        val acc = accessory
+        val items =
+            if (acc == null) {
+                tabs
+            } else {
+                tabs + TabEntry(
+                    id = acc.id,
+                    title = "Account",
+                    sfSymbol = acc.sfSymbol ?: "person.crop.circle",
+                    image = acc.image,
+                    circular = true,
+                )
+            }
+        val selected = selectedId
+        val accent = tint
+        val colors =
+            if (accent != null) {
+                NavigationBarItemDefaults.colors(
+                    selectedIconColor = accent,
+                    selectedTextColor = accent,
+                    indicatorColor = accent.copy(alpha = 0.18f),
+                )
+            } else {
+                NavigationBarItemDefaults.colors()
+            }
+        Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = !barHidden,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(FADE_MS)),
+                exit = fadeOut(tween(FADE_MS)),
+            ) {
+                NavigationBar(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { overlayTopPx = it.positionInRoot().y },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    for (item in items) {
+                        val isAccessory = acc != null && item.id == acc.id
+                        NavigationBarItem(
+                            // The accessory opens something (an account menu): it never
+                            // takes the selection, like the floating button.
+                            selected = !isAccessory && item.id == selected,
+                            onClick = {
+                                if (!isAccessory) selectedId = item.id
+                                emitter.tabSelected(item.id)
+                            },
+                            icon = { TabIconWithBadge(item, badges[item.id]) },
+                            label = tabLabel(item),
+                            colors = colors,
+                        )
                     }
                 }
             }

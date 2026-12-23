@@ -18,8 +18,20 @@
     currentAvatar,
     readFileAsDataUrl,
     setLayout,
+    setTabStyle,
+    setTheme,
     isMobile,
   } from '../playground.svelte.js';
+
+  const THEMES = [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+  ];
+  const TAB_STYLES = [
+    ['floating', 'Floating pill'],
+    ['docked', 'Solid bar'],
+  ];
 
   let { glass = null, nativeBar = false, selected = 'settings' } = $props();
   let status = $state('');
@@ -129,6 +141,48 @@
 <div class="card">
   <h1>Settings</h1>
   <p class="muted">Debug controls for the plugin commands.</p>
+</div>
+
+<div class="card">
+  <h2>Theme &amp; tab bar</h2>
+  <p class="muted">
+    The theme switches this page and native UI: tab bar, components, sheets
+    and status-bar icons (<code>setAppearance</code>).
+  </p>
+  <div class="choices" role="group" aria-label="Theme">
+    {#each THEMES as [value, label] (value)}
+      <button
+        aria-pressed={pg.theme === value}
+        onclick={() => run(`theme: ${label}`, () => setTheme(value))}>{label}</button
+      >
+    {/each}
+  </div>
+  <p class="muted">
+    Tab bar style: a capsule floating above the bottom edge, or a solid
+    full-width bar docked to it (<code>style: 'docked'</code>).
+    {#if nativeBar && pg.layout === 'adaptive'}
+      The adaptive layout uses the system bar; switch back to the overlay to
+      see this.
+    {:else if nativeBar && !isMobile}
+      macOS keeps its segmented control.
+    {/if}
+  </p>
+  <div class="choices" role="group" aria-label="Tab bar style">
+    {#each TAB_STYLES as [value, label] (value)}
+      <button
+        aria-pressed={pg.tabStyle === value}
+        onclick={() =>
+          run(`tab bar: ${label}`, () => setTabStyle(value, selected, nativeBar))}
+        >{label}</button
+      >
+    {/each}
+  </div>
+  {#if pg.safe}
+    <p class="muted">
+      Safe area (CSS px, from <code>getSafeAreaInsets</code>): top {pg.safe.top}
+      · right {pg.safe.right} · bottom {pg.safe.bottom} · left {pg.safe.left}
+    </p>
+  {/if}
 </div>
 
 <div class="card">
