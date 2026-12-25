@@ -7,6 +7,8 @@ Default permissions for the system-components plugin.
 - Full control of the native tab bar (`configure_tab_bar`,
   `remove_tab_bar`, `show_tab_bar`, `hide_tab_bar`, `select_tab`,
   `set_badge`, `get_tab_bar_insets`).
+- Light/dark appearance and safe-area insets (`set_appearance`,
+  `get_safe_area_insets`).
 - Native overlay components (`create_component`, `update_component`,
   `remove_component`).
 - `register_listener` / `remove_listener` — required for `onTabSelected` /
@@ -23,6 +25,8 @@ Default permissions for the system-components plugin.
 - `allow-select-tab`
 - `allow-set-badge`
 - `allow-get-tab-bar-insets`
+- `allow-set-appearance`
+- `allow-get-safe-area-insets`
 - `allow-present-sheet`
 - `allow-dismiss-sheet`
 - `allow-create-component`
@@ -144,6 +148,32 @@ Enables the dismiss_sheet command without any pre-configured scope.
 <td>
 
 Denies the dismiss_sheet command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`system-components:allow-get-safe-area-insets`
+
+</td>
+<td>
+
+Enables the get_safe_area_insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`system-components:deny-get-safe-area-insets`
+
+</td>
+<td>
+
+Denies the get_safe_area_insets command without any pre-configured scope.
 
 </td>
 </tr>
@@ -378,6 +408,32 @@ Enables the select_tab command without any pre-configured scope.
 <td>
 
 Denies the select_tab command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`system-components:allow-set-appearance`
+
+</td>
+<td>
+
+Enables the set_appearance command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`system-components:deny-set-appearance`
+
+</td>
+<td>
+
+Denies the set_appearance command without any pre-configured scope.
 
 </td>
 </tr>

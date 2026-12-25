@@ -6,6 +6,8 @@ const COMMANDS: &[&str] = &[
     "select_tab",
     "set_badge",
     "get_tab_bar_insets",
+    "set_appearance",
+    "get_safe_area_insets",
     "present_sheet",
     "dismiss_sheet",
     "create_component",

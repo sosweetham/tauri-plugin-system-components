@@ -7,6 +7,7 @@
     onSheetField,
     onSheetSubmit,
     onSheetDismissed,
+    SHEET_HEIGHTS,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import { currentAvatar, isMobile } from '../playground.svelte.js';
 
@@ -22,6 +23,17 @@
   /** True between a save and the dismissal it causes. */
   let closingAfterSave = false;
 
+  // Presentation options for the sheet.
+  // Height sets to try: all named heights, each alone, and a custom height.
+  const DETENT_SETS = [[...SHEET_HEIGHTS], ...SHEET_HEIGHTS.map((h) => [h]), [320, 'full']];
+  const detentLabel = (set) =>
+    set.map((d) => (typeof d === 'number' ? `${d} px` : d)).join(' + ') + (set.length === 1 ? ' only' : '');
+  /** Index into DETENT_SETS ($state would proxy an array, breaking === checks). */
+  let detentIndex = $state(0);
+  let grabber = $state(true);
+  let dismissible = $state(true);
+  let cornerRadius = $state(24);
+
   // A native Liquid Glass sheet (iOS; Android has its own sheet) built from
   // `rows`: every row kind, with events for taps, field edits, submit and
   // dismissal.
@@ -32,6 +44,10 @@
       await presentSheet({
         id: SHEET,
         tint: '#4facfe',
+        detents: DETENT_SETS[detentIndex],
+        grabber,
+        dismissible,
+        cornerRadius,
         rows: [
           { id: 'me', kind: 'header', label: profile.name, detail: 'Tap a row, edit a field, or save', image: currentAvatar() },
           { id: 'about', kind: 'text', label: 'Rows are rendered natively from JSON; the web app only gets events.' },
@@ -117,6 +133,27 @@
     {profile.theme}{profile.birthday ? ` · birthday ${profile.birthday.slice(0, 10)}` : ''}
   </p>
   {#if nativeBar && isMobile}
+    <div class="choices" role="group" aria-label="Sheet heights">
+      {#each DETENT_SETS as set, i (set.join())}
+        <button aria-pressed={detentIndex === i} onclick={() => (detentIndex = i)}>{detentLabel(set)}</button>
+      {/each}
+    </div>
+    <div class="field">
+      <label><input type="checkbox" bind:checked={grabber} /> Grabber</label>
+      <label>
+        <input type="checkbox" bind:checked={dismissible} /> Swipe to dismiss
+      </label>
+    </div>
+    <div class="field">
+      <label>
+        Corner radius
+        <input type="range" min="0" max="40" step="2" bind:value={cornerRadius} />
+        {cornerRadius}
+      </label>
+    </div>
+    {#if !dismissible}
+      <p class="muted">Not dismissible: Save or Sign out closes it.</p>
+    {/if}
     <button onclick={openSheet}>Edit profile</button>
   {:else}
     <p class="muted">Native sheets are iOS and Android only.</p>

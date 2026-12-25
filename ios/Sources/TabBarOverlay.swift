@@ -33,6 +33,14 @@ final class PassthroughView: UIView {
 
 final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     let tabBar = UITabBar()
+    /// The `style: "docked"` bar, shown instead of `tabBar` while `docked`.
+    let dockedBar = DockedTabBar()
+    private(set) var docked = false
+    /// Hidden via hideTabBar; kept across style switches.
+    private var barHidden = false
+
+    /// The bar currently shown for the active style.
+    var barView: UIView { docked ? dockedBar : tabBar }
     private(set) var ids: [String] = []
     var onSelect: ((String) -> Void)?
 
@@ -40,6 +48,10 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     /// account button's leading edge when an accessory is mounted (so the bar
     /// shrinks to leave room beside it, à la Apple Music's search button).
     private var trailingFull: NSLayoutConstraint!
+    private var leadingC: NSLayoutConstraint!
+    private var bottomC: NSLayoutConstraint!
+    /// Floating capsule: extra gap from the sides (the accessory keeps its own margin).
+    private var floatingHorizontal: CGFloat = 0
     private var trailingToAccessory: NSLayoutConstraint?
     private var accessoryButton: UIButton?
     private(set) var accessoryId: String?
@@ -63,6 +75,10 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         #endif
         return true
     }
+
+    /// The account accessory rides as a trailing item instead of a floating
+    /// button: on the classic bar, and on the docked bar.
+    private var foldsAccessory: Bool { usesClassicBar || docked }
 
     /// The accessory's size and vertical placement are derived from the bar's
     /// live geometry (see `updateAccessoryGeometry`), so they are held here and
@@ -100,19 +116,79 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tabBar)
         trailingFull = tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        leadingC = tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        // UITabBar self-extends its background under the home indicator
+        // when pinned to the physical bottom edge.
+        bottomC = tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        NSLayoutConstraint.activate([leadingC, trailingFull, bottomC])
+        dockedBar.isHidden = true
+        dockedBar.translatesAutoresizingMaskIntoConstraints = false
+        dockedBar.onSelect = { [weak self] index in
+            guard let self, index < self.ids.count else { return }
+            let id = self.ids[index]
+            // The folded-in account item opens something; it never takes the selection.
+            if id != self.accessoryId { self.dockedBar.select(index) }
+            self.onSelect?(id)
+        }
+        view.addSubview(dockedBar)
         NSLayoutConstraint.activate([
-            tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            trailingFull,
-            // UITabBar self-extends its background under the home indicator
-            // when pinned to the physical bottom edge.
-            tabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            dockedBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            dockedBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            dockedBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+    }
+
+    /// Switches between the floating bar (`tabBar`) and the docked bar. Call
+    /// before `apply` / `setAccessory`, which build the items for the style.
+    func setDocked(_ value: Bool) {
+        guard value != docked else { return }
+        docked = value
+        refreshVisibility()
+    }
+
+    /// `padding` and `itemPositioning` for both styles (nil keeps the default).
+    func applyLayout(
+        top: Double?, bottom: Double?, horizontal: Double?, itemPositioning: String?,
+        height: Double? = nil, itemWidth: Double? = nil, itemSpacing: Double? = nil
+    ) {
+        // UITabBar: 0 means "system default" for both.
+        tabBar.itemWidth = CGFloat(itemWidth ?? 0)
+        tabBar.itemSpacing = CGFloat(itemSpacing ?? 0)
+        floatingHorizontal = CGFloat(horizontal ?? 0)
+        leadingC.constant = floatingHorizontal
+        trailingFull.constant = -floatingHorizontal
+        bottomC.constant = -CGFloat(bottom ?? 0)
+        switch itemPositioning {
+        case "fill": tabBar.itemPositioning = .fill
+        case "centered": tabBar.itemPositioning = .centered
+        default: tabBar.itemPositioning = .automatic
+        }
+        dockedBar.setLayout(
+            top: CGFloat(top ?? 0), bottom: CGFloat(bottom ?? 0),
+            horizontal: CGFloat(horizontal ?? 0), positioning: itemPositioning,
+            height: height.map { CGFloat($0) }, itemWidth: itemWidth.map { CGFloat($0) },
+            itemSpacing: itemSpacing.map { CGFloat($0) })
+        view.setNeedsLayout()
+    }
+
+    /// hideTabBar / showTabBar.
+    func setBarHidden(_ hidden: Bool) {
+        barHidden = hidden
+        refreshVisibility()
+    }
+
+    private func refreshVisibility() {
+        tabBar.isHidden = barHidden || docked
+        dockedBar.isHidden = barHidden || !docked
+        (view as? PassthroughView)?.interactiveView = barView
+        view.setNeedsLayout()
     }
 
     /// Tints the selected item via the bar's appearance (preserving the iOS 26
     /// glass background) — plain `tintColor` is ignored by the glass selection
     /// pill, so the accent has to ride on the appearance's selected colors.
     func applyTint(_ color: UIColor?) {
+        dockedBar.accent = color
         tabBar.tintColor = color
         let appearance = tabBar.standardAppearance
         // Classic iOS < 26 bar: a standalone UITabBar renders transparent at the
@@ -143,7 +219,15 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     /// the bar. The avatar fills the circle; with no image, an SF Symbol over a
     /// glass disc. Taps report through `onSelect(id)` — the same channel as
     /// tabs — so the web app opens its account menu.
-    func setAccessory(id: String?, image: UIImage?, sfSymbol: String?) {
+    /// `accessory.size` / `accessory.gap` overrides (nil = derived / default).
+    private var accessorySizeOverride: CGFloat?
+    private var accessoryGapOverride: CGFloat?
+
+    func setAccessory(
+        id: String?, image: UIImage?, sfSymbol: String?, size: CGFloat? = nil, gap: CGFloat? = nil
+    ) {
+        accessorySizeOverride = size
+        accessoryGapOverride = gap
         accessoryId = id
         accessoryImage = image
         accessorySymbol = sfSymbol
@@ -158,15 +242,15 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         (view as? PassthroughView)?.accessory = nil
         trailingFull.isActive = true
 
-        // Classic iOS < 26 bar: no floating side button — the account rides as a
-        // trailing tab (rebuilt here) and the bar stays full-width.
-        if usesClassicBar {
+        // Classic iOS < 26 bar and the docked bar: no floating side button — the
+        // account rides as a trailing tab (rebuilt here) and the bar stays full-width.
+        if foldsAccessory {
             rebuild()
             return
         }
         guard let id else { return }
 
-        let side = Self.accessorySide
+        let side = size ?? Self.accessorySide
         let button = UIButton(type: .custom)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.clipsToBounds = true
@@ -212,8 +296,8 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // so the avatar tracks the live content-row height across devices,
         // orientations, and SDK metric changes rather than freezing at 50pt.
         let barGuide = tabBar.safeAreaLayoutGuide
-        let heightC = button.heightAnchor.constraint(equalToConstant: Self.accessorySide)
-        let widthC = button.widthAnchor.constraint(equalToConstant: Self.accessorySide)
+        let heightC = button.heightAnchor.constraint(equalToConstant: side)
+        let widthC = button.widthAnchor.constraint(equalToConstant: side)
         let centerYC = button.centerYAnchor.constraint(equalTo: barGuide.centerYAnchor)
         NSLayoutConstraint.activate([
             widthC,
@@ -228,7 +312,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // Shrink the bar so the button sits beside it, with a gap between them.
         trailingFull.isActive = false
         let shrink = tabBar.trailingAnchor.constraint(
-            equalTo: button.leadingAnchor, constant: -Self.accessoryGap)
+            equalTo: button.leadingAnchor, constant: -(gap ?? Self.accessoryGap))
         shrink.isActive = true
         trailingToAccessory = shrink
         accessoryButton = button
@@ -252,7 +336,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // Drive the avatar's size from the bar's live content-row height (the
         // visible glass-pill height) so it reads as an equal-height sibling on
         // every device metric, instead of staying frozen at the seed `side`.
-        let side = barContentHeight
+        let side = accessorySizeOverride ?? barContentHeight
         if let widthC = accessoryWidth, widthC.constant != side { widthC.constant = side }
         if let heightC = accessoryHeight, heightC.constant != side { heightC.constant = side }
         // Keep the avatar perfectly circular as that height resolves.
@@ -297,11 +381,18 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         // line glyph (not the filled avatar photo) so it matches the other
         // system-icon tabs instead of reading as a heavy circle, and the system
         // tints it with the bar accent like the rest.
-        if usesClassicBar, let accId = accessoryId {
+        if foldsAccessory, let accId = accessoryId {
             let image = UIImage(systemName: accessorySymbol ?? "person.crop.circle")
             barItems.append(UITabBarItem(title: "Account", image: image, tag: barItems.count))
             ids.append(accId)
         }
+        dockedBar.setItems(
+            barItems.enumerated().map { index, item in
+                DockedTabBar.Item(
+                    title: item.title ?? "", image: item.image, badge: item.badgeValue,
+                    accessibilityName: index < ids.count ? ids[index] : nil)
+            },
+            selected: nil)
         let animated = !(tabBar.items?.isEmpty ?? true)
         tabBar.setItems(barItems, animated: animated)
         select(id: storedSelectedId ?? ids.first)
@@ -316,6 +407,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
             let items = tabBar.items, index < items.count
         else { return false }
         tabBar.selectedItem = items[index]
+        dockedBar.select(index)
         return true
     }
 
@@ -325,6 +417,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
             let items = tabBar.items, index < items.count
         else { return false }
         items[index].badgeValue = value
+        dockedBar.setBadge(index, value)
         return true
     }
 
@@ -332,8 +425,8 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     /// in CSS points — what the web content should pad itself by.
     var bottomInset: CGFloat {
         view.layoutIfNeeded()
-        guard !(tabBar.items?.isEmpty ?? true), !tabBar.isHidden else { return 0 }
-        return max(0, view.bounds.height - tabBar.frame.minY)
+        guard !(tabBar.items?.isEmpty ?? true), !barView.isHidden else { return 0 }
+        return max(0, view.bounds.height - barView.frame.minY)
     }
 
     // MARK: UITabBarDelegate

@@ -62,6 +62,14 @@ enum ButtonComponent: ComponentBuilder {
             if let tint = props?.tint.flatMap(ColorUtil.from(hex:)) {
                 config.baseBackgroundColor = tint
             }
+            if let padding = props?.padding {
+                let base = config.contentInsets
+                config.contentInsets = NSDirectionalEdgeInsets(
+                    top: padding.top.map { CGFloat($0) } ?? base.top,
+                    leading: padding.horizontal.map { CGFloat($0) } ?? base.leading,
+                    bottom: padding.bottom.map { CGFloat($0) } ?? base.bottom,
+                    trailing: padding.horizontal.map { CGFloat($0) } ?? base.trailing)
+            }
             let control = UIButton(configuration: config)
             control.addAction(
                 UIAction { _ in emit(id, "click", nil, nil, nil) }, for: .touchUpInside)
@@ -78,6 +86,12 @@ enum ButtonComponent: ComponentBuilder {
             }
             if let tint = props?.tint.flatMap(ColorUtil.from(hex:)) {
                 control.backgroundColor = tint
+            }
+            if let padding = props?.padding {
+                // iOS 14: no UIButton.Configuration; the legacy insets do the same job.
+                control.contentEdgeInsets = UIEdgeInsets(
+                    top: CGFloat(padding.top ?? 0), left: CGFloat(padding.horizontal ?? 0),
+                    bottom: CGFloat(padding.bottom ?? 0), right: CGFloat(padding.horizontal ?? 0))
             }
             control.addAction(
                 UIAction { _ in emit(id, "click", nil, nil, nil) }, for: .touchUpInside)

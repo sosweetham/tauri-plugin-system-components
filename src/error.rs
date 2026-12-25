@@ -17,6 +17,9 @@ pub enum Error {
     Unsupported(&'static str),
     #[error("{0}")]
     WindowHandle(String),
+    /// Rejected before reaching native code (same message on every platform).
+    #[error("invalid argument: {0}")]
+    InvalidArgument(String),
 }
 
 impl Serialize for Error {

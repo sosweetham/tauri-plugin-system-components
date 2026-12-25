@@ -2,6 +2,7 @@ package com.sosweetham.systemcomponents
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
@@ -236,6 +237,11 @@ internal data class Props(
     val items: List<TabItemArgs>? = null,
     val selectedId: String? = null,
     val itemPositioning: String? = null,
+    val itemWidth: Double? = null,
+    val itemSpacing: Double? = null,
+    val padding: PaddingArgs? = null,
+    val minHeight: Double? = null,
+    val glassStyle: String? = null,
     val menu: List<MenuItemArgs>? = null,
 ) {
     fun merged(u: ComponentPropsArgs): Props =
@@ -267,6 +273,11 @@ internal data class Props(
             items = u.items ?: items,
             selectedId = u.selectedId ?: selectedId,
             itemPositioning = u.itemPositioning ?: itemPositioning,
+            itemWidth = u.itemWidth ?: itemWidth,
+            itemSpacing = u.itemSpacing ?: itemSpacing,
+            padding = u.padding ?: padding,
+            minHeight = u.minHeight ?: minHeight,
+            glassStyle = u.glassStyle ?: glassStyle,
             menu = u.menu ?: menu,
         )
 
@@ -398,7 +409,7 @@ internal object ComponentRegistry {
     fun Render(state: ComponentState, ctx: RenderContext, modifier: Modifier = Modifier) {
         val renderer = renderers[state.kind] ?: return
         if (state.props.glass == true && state.kind != "glass") {
-            GlassCapsule(modifier = modifier, tint = parseHexColor(state.props.tint)) {
+            GlassCapsule(modifier = modifier, props = state.props) {
                 renderer.Render(state, ctx, Modifier)
             }
         } else {
@@ -556,10 +567,37 @@ internal class OverlayHost(private val activity: Activity) {
 // Theme + "glass"
 // =====================================================================
 
-/** Material 3 theme for plugin layers: dynamic colour on Android 12+, follows dark mode. */
+/**
+ * App-wide light/dark override set by `setAppearance`. `null` follows the
+ * system. Snapshot state, so every plugin layer recomposes when it changes.
+ */
+internal object AppearanceOverride {
+    var forcedDark by mutableStateOf<Boolean?>(null)
+
+    /** Whether native UI should be dark now, for non-Compose code. */
+    fun isDark(context: Context): Boolean =
+        forcedDark ?: (
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            )
+
+    /** [base] themed with [theme], with its night mode forced when overridden (for Views). */
+    fun themedContext(base: Context, theme: Int): Context {
+        val wrapper = android.view.ContextThemeWrapper(base, theme)
+        val forced = forcedDark ?: return wrapper
+        val config = Configuration(base.resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (forced) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+        wrapper.applyOverrideConfiguration(config)
+        return wrapper
+    }
+}
+
+/** Material 3 theme for plugin layers: dynamic colour on Android 12+, follows dark mode
+ * (or the [AppearanceOverride]). */
 @Composable
 internal fun PluginTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = AppearanceOverride.forcedDark ?: isSystemInDarkTheme()
     val context = LocalContext.current
     val scheme =
         when {
@@ -593,10 +631,12 @@ internal class CapsuleShape(private val maxRadius: Dp = 24.dp) : Shape {
 internal data class GlassColors(val fill: Color, val border: Color)
 
 @Composable
-internal fun glassColors(tint: Color? = null): GlassColors {
+internal fun glassColors(tint: Color? = null, clear: Boolean = false): GlassColors {
     val scheme = MaterialTheme.colorScheme
-    val base = scheme.surfaceContainer.copy(alpha = 0.82f)
-    val fill = if (tint != null) lerpColor(base, tint.copy(alpha = 0.82f), 0.14f) else base
+    // `glassStyle: "clear"`: the more transparent variant, like UIGlassEffect.Style.clear.
+    val alpha = if (clear) 0.42f else 0.82f
+    val base = scheme.surfaceContainer.copy(alpha = alpha)
+    val fill = if (tint != null) lerpColor(base, tint.copy(alpha = alpha), 0.14f) else base
     return GlassColors(fill = fill, border = scheme.outlineVariant.copy(alpha = 0.55f))
 }
 
@@ -606,8 +646,13 @@ internal fun glassColors(tint: Color? = null): GlassColors {
  * should sit inside it.
  */
 @Composable
-internal fun Modifier.glass(shape: Shape = CapsuleShape(), tint: Color? = null, elevation: Dp = 6.dp): Modifier {
-    val colors = glassColors(tint)
+internal fun Modifier.glass(
+    shape: Shape = CapsuleShape(),
+    tint: Color? = null,
+    elevation: Dp = 6.dp,
+    clear: Boolean = false,
+): Modifier {
+    val colors = glassColors(tint, clear)
     return this
         .shadow(elevation, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
         .clip(shape)
@@ -622,18 +667,28 @@ internal fun Modifier.glass(shape: Shape = CapsuleShape(), tint: Color? = null, 
 
 /**
  * The glass capsule every `glass: true` component floats in (iOS
- * `wrapInGlassCapsule`): ≥ 44 dp tall, 14 dp side / 10 dp vertical padding,
- * content centred.
+ * `wrapInGlassCapsule`): by default ≥ 44 dp tall, 14 dp side / 10 dp vertical
+ * padding, content centred, corners capped at 24 dp. `props.padding`,
+ * `minHeight`, `cornerRadius`, `glassStyle` and `tint` override.
  */
 @Composable
 internal fun GlassCapsule(
     modifier: Modifier = Modifier,
-    tint: Color? = null,
-    shape: Shape = CapsuleShape(),
+    props: Props,
     content: @Composable () -> Unit,
 ) {
+    val shape = CapsuleShape(cssDp(props.cornerRadius, 24.dp))
+    val p = props.padding
     Box(
-        modifier = modifier.glass(shape, tint).heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = modifier
+            .glass(shape, parseHexColor(props.tint), clear = props.glassStyle == "clear")
+            .heightIn(min = cssDp(props.minHeight, 44.dp).coerceAtLeast(0.dp))
+            .padding(
+                start = cssDp(p?.horizontal, 14.dp).coerceAtLeast(0.dp),
+                end = cssDp(p?.horizontal, 14.dp).coerceAtLeast(0.dp),
+                top = cssDp(p?.top, 10.dp).coerceAtLeast(0.dp),
+                bottom = cssDp(p?.bottom, 10.dp).coerceAtLeast(0.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -665,8 +720,13 @@ internal fun parseHexColor(hex: String?): Color? {
     }
 }
 
-/** A CSS px value from JS as dp (1 CSS px == 1 dp); [default] when null. */
-internal fun cssDp(value: Double?, default: Dp = 0.dp): Dp = value?.toFloat()?.dp ?: default
+/**
+ * A CSS px value from JS as dp (1 CSS px == 1 dp); [default] when null, or when
+ * it is not finite as a Float (huge doubles overflow to infinity, which breaks
+ * Compose measurement).
+ */
+internal fun cssDp(value: Double?, default: Dp = 0.dp): Dp =
+    value?.toFloat()?.takeIf { it.isFinite() }?.dp ?: default
 
 /** Apply `props.width` / `props.height` (CSS px) when present. For placers, not renderers. */
 internal fun Modifier.cssSize(width: Double?, height: Double?): Modifier {

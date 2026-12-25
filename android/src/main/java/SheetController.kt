@@ -13,7 +13,6 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.util.Base64
 import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -42,6 +41,15 @@ internal class SheetCallbacks(
     val onDismissed: () -> Unit,
 )
 
+/** `presentSheet` presentation options (defaults match iOS: both detents, grabber, dismissible). */
+internal data class SheetOptions(
+    /** `"half"`, `"full"` or a height in CSS px (Number). */
+    val detents: List<Any>? = null,
+    val grabber: Boolean = true,
+    val cornerRadius: Double? = null,
+    val dismissible: Boolean = true,
+)
+
 /**
  * A native Material bottom sheet that renders the same row vocabulary as the iOS
  * `SheetController` (header / action / text / textfield / toggle / datetime /
@@ -53,8 +61,13 @@ internal class SheetController(
     tint: String?,
     rows: List<SheetRowArg>,
     private val callbacks: SheetCallbacks,
+    private var options: SheetOptions = SheetOptions(),
 ) {
-    private val ctx = ContextThemeWrapper(activity, MATERIAL_THEME)
+    private val activity = activity
+    private val handle = com.google.android.material.bottomsheet.BottomSheetDragHandleView(
+        AppearanceOverride.themedContext(activity, MATERIAL_THEME),
+    )
+    private val ctx = AppearanceOverride.themedContext(activity, MATERIAL_THEME)
     private val accent: Int = parseHexColor(tint) ?: DEFAULT_ACCENT
     /** Live form state by row id — seeded from initial values, emitted on submit. */
     private val values = LinkedHashMap<String, String>()
@@ -66,9 +79,65 @@ internal class SheetController(
         }
 
     init {
-        dialog.setContentView(ScrollView(ctx).apply { addView(container) })
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(handle)
+        root.addView(ScrollView(ctx).apply { addView(container) })
+        dialog.setContentView(root)
         dialog.setOnDismissListener { callbacks.onDismissed() }
+        dialog.setOnShowListener { applyCornerRadius() }
+        applyOptions(options)
         render(rows)
+    }
+
+    /** Presentation options; also applied to a sheet already on screen. */
+    fun applyOptions(next: SheetOptions) {
+        options = next
+        handle.visibility = if (next.grabber) View.VISIBLE else View.GONE
+        // Also makes the sheet non-hideable by dragging (BottomSheetDialog ties the two).
+        dialog.setCancelable(next.dismissible)
+        applyDetents(activity)
+        if (dialog.isShowing) applyCornerRadius()
+    }
+
+    private fun applyCornerRadius() {
+        val radius = options.cornerRadius ?: return
+        val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        val bg = sheet?.background as? com.google.android.material.shape.MaterialShapeDrawable ?: return
+        val px = (radius.coerceAtLeast(0.0) * activity.resources.displayMetrics.density).toFloat()
+        bg.shapeAppearanceModel = bg.shapeAppearanceModel.toBuilder()
+            .setTopLeftCornerSize(px)
+            .setTopRightCornerSize(px)
+            .build()
+    }
+
+    /**
+     * BottomSheetBehavior has two resting heights: the smallest detent becomes
+     * the collapsed (peek) height and the largest caps the expanded height
+     * (`full` = no cap). One detent opens expanded at that height.
+     */
+    private fun applyDetents(activity: Activity) {
+        val metrics = activity.resources.displayMetrics
+        val screen = metrics.heightPixels
+        // px; Int.MAX_VALUE = full.
+        val heights = (options.detents ?: listOf("half", "full")).mapNotNull {
+            when (it) {
+                "half" -> screen / 2
+                "full" -> Int.MAX_VALUE
+                is Number -> (it.toDouble() * metrics.density).toInt().coerceIn(1, screen)
+                else -> null
+            }
+        }.distinct().ifEmpty { listOf(screen / 2, Int.MAX_VALUE) }.sorted()
+        val behavior = dialog.behavior
+        val largest = heights.last()
+        // -1 = no cap (BottomSheetBehavior's default).
+        behavior.maxHeight = if (largest == Int.MAX_VALUE) -1 else largest
+        if (heights.size == 1) {
+            behavior.skipCollapsed = true
+            behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        } else {
+            behavior.skipCollapsed = false
+            behavior.peekHeight = heights.first().coerceAtMost(screen)
+        }
     }
 
     val isShowing: Boolean

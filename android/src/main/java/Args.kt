@@ -38,6 +38,14 @@ internal class PresentSheetArgs {
     lateinit var id: String
     var tint: String? = null
     var rows: List<SheetRowArg> = emptyList()
+    /** `"half"` / `"full"` / height in CSS px (a number); null = half + full. */
+    var detents: List<Any>? = null
+    /** Drag handle; null = shown. */
+    var grabber: Boolean? = null
+    /** Top corner radius, CSS px; null = Material's. */
+    var cornerRadius: Double? = null
+    /** Swipe down / tap outside closes it; null = true. */
+    var dismissible: Boolean? = null
 }
 
 @InvokeArg
@@ -65,6 +73,10 @@ internal class AccessoryArgs {
     lateinit var id: String
     var sfSymbol: String? = null
     var image: String? = null
+    /** Diameter, CSS px; null = the bar's height. */
+    var size: Double? = null
+    /** Gap from the bar, CSS px; null = 14. */
+    var gap: Double? = null
 }
 
 @InvokeArg
@@ -77,10 +89,34 @@ internal class ConfigureTabBarArgs {
     var tint: String? = null
     /** Overlay layout only; the plugin rejects it with `adaptive`. */
     var accessory: AccessoryArgs? = null
-    /** Not sent by the Rust layer today; accepted for parity with the tabBar component. */
+    /** Overlay layout: `"fill"`, `"centered"` or `"automatic"` (default). */
     var itemPositioning: String? = null
+    /** Overlay layout: `"floating"` (default, also when null) or `"docked"`. */
+    var style: String? = null
+    /** Overlay layout: spacing around the bar, CSS px. */
+    var padding: PaddingArgs? = null
+    /** Overlay layout: item row height, CSS px. */
+    var height: Double? = null
+    /** Overlay layout: item width when centred, CSS px. */
+    var itemWidth: Double? = null
+    /** Overlay layout: gap between items, CSS px. */
+    var itemSpacing: Double? = null
 
     val isAdaptive: Boolean get() = layout == "adaptive"
+    val isDocked: Boolean get() = style == "docked"
+}
+
+@InvokeArg
+internal class PaddingArgs {
+    var top: Double? = null
+    var bottom: Double? = null
+    var horizontal: Double? = null
+}
+
+@InvokeArg
+internal class SetAppearanceArgs {
+    /** `"light"`, `"dark"` or `"system"`. */
+    var appearance: String = "system"
 }
 
 @InvokeArg
@@ -136,6 +172,15 @@ internal class ComponentPropsArgs {
     var stickyTop: Double? = null
     /** `document` anchor: bottom edge (document CSS px) of the containing block. */
     var stickyBottom: Double? = null
+    /** `tabBar`: item width / gap, CSS px. */
+    var itemWidth: Double? = null
+    var itemSpacing: Double? = null
+    /** Glass capsule insets (`glass: true`) or a button's content padding. */
+    var padding: PaddingArgs? = null
+    /** Minimum glass capsule height, CSS px (default 44). */
+    var minHeight: Double? = null
+    /** `"regular"` (default) or `"clear"`: a lighter glass fill. */
+    var glassStyle: String? = null
     /** `segmented`: fill and text colours of an item's badge pill. */
     var badgeColor: String? = null
     var badgeTextColor: String? = null

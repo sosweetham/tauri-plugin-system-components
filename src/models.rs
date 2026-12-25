@@ -35,6 +35,12 @@ pub struct AccessoryItem {
     pub sf_symbol: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// Diameter of the button, CSS px. Default: the bar's height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<f64>,
+    /// Gap between the bar and the button, CSS px. Default 14.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,6 +48,43 @@ pub struct AccessoryItem {
 pub enum TabBarLayout {
     Overlay,
     Adaptive,
+}
+
+/// Look of the overlay tab bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TabBarStyle {
+    /// A capsule floating above the bottom edge (Liquid Glass on iOS 26). The default.
+    Floating,
+    /// A solid, full-width bar docked to the bottom edge, extending under the
+    /// home indicator / system navigation bar. An accessory becomes its last item.
+    Docked,
+}
+
+/// How a tab bar lays out its items (`UITabBar.itemPositioning` on iOS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemPositioning {
+    /// Spread across the full width.
+    Fill,
+    /// Hugged in the middle.
+    Centered,
+    /// Let the platform decide (fill on phones). The default.
+    Automatic,
+}
+
+/// Edge spacing in CSS px. Unset values keep the default. What it pads depends
+/// on where it is used: see `ConfigureTabBarOptions::padding` and
+/// `ComponentProps::padding`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Padding {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub horizontal: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +101,37 @@ pub struct ConfigureTabBarOptions {
     /// Material 3 bar or rail on Android).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<TabBarLayout>,
+    /// Overlay layout only: `Floating` (default) or `Docked`. Ignored with
+    /// `layout: Adaptive` and on macOS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<TabBarStyle>,
+    /// Overlay layout only: spacing around the bar.
+    ///
+    /// - `Docked`: `top` / `bottom` add space above / below the row of items
+    ///   inside the solid bar, `horizontal` insets the row from the sides
+    ///   (default 0).
+    /// - `Floating`: `horizontal` is the capsule's gap from the screen sides,
+    ///   `bottom` its gap from the bottom safe area (Android default 16 / 8; on
+    ///   iOS added to the system's own placement, default 0). `top` does not apply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub padding: Option<Padding>,
+    /// Overlay layout only: how the items are laid out (default `Automatic`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_positioning: Option<ItemPositioning>,
+    /// Overlay layout only: height of the row of items, CSS px, excluding the
+    /// home-indicator / navigation-bar area. Default: docked 50 (iOS) / 80
+    /// (Android), floating capsule 64 (Android). The iOS floating capsule is
+    /// the system tab bar and keeps its own height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
+    /// Overlay layout only: width of one item when the items are centred, CSS
+    /// px (default 88; iOS floating: the system's). Maps to `UITabBar.itemWidth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_width: Option<f64>,
+    /// Overlay layout only: gap between items, CSS px (default 0; iOS
+    /// floating: the system's). Maps to `UITabBar.itemSpacing`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_spacing: Option<f64>,
     pub items: Vec<TabItem>,
     /// Tab to select initially; defaults to the first item.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -125,6 +199,24 @@ pub struct SheetRow {
     pub options: Option<Vec<SheetOption>>,
 }
 
+/// A named sheet height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SheetHeight {
+    /// Half the screen.
+    Half,
+    /// The full height the platform allows (just below the status bar).
+    Full,
+}
+
+/// A height a sheet can rest at: `"half"`, `"full"`, or a height in CSS px.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SheetDetent {
+    Named(SheetHeight),
+    Height(f64),
+}
+
 /// Present a native bottom sheet (Liquid Glass on iOS, Material on Android) with natively-rendered rows.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -135,6 +227,21 @@ pub struct PresentSheetOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint: Option<String>,
     pub rows: Vec<SheetRow>,
+    /// Heights the sheet can rest at. Default `["half", "full"]`. iOS 15 has no
+    /// custom heights and rounds a number to the nearest named one; Android
+    /// uses the smallest and largest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detents: Option<Vec<SheetDetent>>,
+    /// Show the drag handle at the top. Default true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grabber: Option<bool>,
+    /// Top corner radius, in CSS px. Default 24 on iOS, Material's on Android.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner_radius: Option<f64>,
+    /// Swiping down or tapping outside closes the sheet. Default true; false
+    /// keeps it up until `dismissSheet` (or a submit row) closes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dismissible: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -158,6 +265,41 @@ pub struct SetBadgeOptions {
 pub struct TabBarInsets {
     /// Bar height + bottom safe area, in CSS points.
     pub bottom: f64,
+}
+
+/// `UIGlassEffect.Style`: how much the glass obscures what is behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GlassStyle {
+    Regular,
+    Clear,
+}
+
+/// Light/dark appearance for native UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Appearance {
+    Light,
+    Dark,
+    /// Follow the system setting (the default).
+    System,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetAppearanceOptions {
+    pub appearance: Appearance,
+}
+
+/// Window edges covered by system UI (status bar, display cutout, home
+/// indicator, system navigation bar), in CSS px.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafeAreaInsets {
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+    pub left: f64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -305,6 +447,24 @@ pub struct ComponentProps {
     pub items: Option<Vec<TabItem>>,
     /// Initially-selected tab id (defaults to the first).
     pub selected_id: Option<String>,
+    /// How the `tabBar` lays out its items (default `Automatic`).
+    pub item_positioning: Option<ItemPositioning>,
+    /// `tabBar`: width of one item, CSS px (default 76).
+    pub item_width: Option<f64>,
+    /// `tabBar`: gap between items, CSS px (default the platform's).
+    pub item_spacing: Option<f64>,
+
+    // ── surface ──────────────────────────────────────────────────────────
+    /// Space between the content and its surface, CSS px: the glass capsule
+    /// of a `glass: true` control (default top/bottom 10, horizontal 14), or a
+    /// button's own background (default the platform's).
+    pub padding: Option<Padding>,
+    /// Minimum height of the glass capsule around a `glass: true` control, CSS
+    /// px (default 44).
+    pub min_height: Option<f64>,
+    /// Glass look: `Regular` (default) or `Clear`, the more transparent
+    /// variant (`UIGlassEffect.Style`; a lighter fill on Android).
+    pub glass_style: Option<GlassStyle>,
 
     // ── navigation-bar `button` ──────────────────────────────────────────
     /// A native menu opened by tapping the button (adaptive layout, iOS and Android).

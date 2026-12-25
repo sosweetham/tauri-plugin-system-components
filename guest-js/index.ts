@@ -32,14 +32,112 @@ export interface TabBarAccessory {
   id: string;
   sfSymbol?: string;
   image?: string;
+  /** Diameter of the button, CSS px. Default: the bar's height. */
+  size?: number;
+  /** Gap between the bar and the button, CSS px. Default 14. */
+  gap?: number;
 }
+
+// ── Allowed values ───────────────────────────────────────────────────────────
+// Each list is the single source of its union type, so apps can build pickers
+// or validate input from them instead of repeating the values.
+
+/** {@link ConfigureTabBarOptions.layout} */
+export const TAB_BAR_LAYOUTS = ['overlay', 'adaptive'] as const;
+export type TabBarLayout = (typeof TAB_BAR_LAYOUTS)[number];
+
+/** {@link ConfigureTabBarOptions.style} */
+export const TAB_BAR_STYLES = ['floating', 'docked'] as const;
+export type TabBarStyle = (typeof TAB_BAR_STYLES)[number];
+
+/** {@link ConfigureTabBarOptions.itemPositioning} and the `tabBar` component. */
+export const ITEM_POSITIONINGS = ['automatic', 'fill', 'centered'] as const;
+export type ItemPositioning = (typeof ITEM_POSITIONINGS)[number];
+
+/** {@link ComponentProps.axis} */
+export const CONTAINER_AXES = ['horizontal', 'vertical'] as const;
+export type ContainerAxis = (typeof CONTAINER_AXES)[number];
+
+/** {@link ComponentProps.align} */
+export const CONTAINER_ALIGNMENTS = ['center', 'leading', 'trailing', 'fill'] as const;
+export type ContainerAlignment = (typeof CONTAINER_ALIGNMENTS)[number];
+
+/** {@link ComponentProps.glassStyle} */
+export const GLASS_STYLES = ['regular', 'clear'] as const;
+export type GlassStyle = (typeof GLASS_STYLES)[number];
+
+/** {@link CreateComponentOptions.navigation} */
+export const NAVIGATION_PLACEMENTS = ['leading', 'trailing'] as const;
+export type NavigationPlacement = (typeof NAVIGATION_PLACEMENTS)[number];
+
+/** {@link ComponentEvent.event} */
+export const COMPONENT_EVENTS = ['click', 'change', 'select'] as const;
+export type ComponentEventName = (typeof COMPONENT_EVENTS)[number];
+
+/** {@link setAppearance} */
+export const APPEARANCES = ['system', 'light', 'dark'] as const;
+/** Light/dark appearance for native UI. `system` follows the OS setting. */
+export type Appearance = (typeof APPEARANCES)[number];
+
+/** {@link SheetRow.kind} */
+export const SHEET_ROW_KINDS = [
+  'header',
+  'action',
+  'text',
+  'textfield',
+  'toggle',
+  'datetime',
+  'select',
+  'submit',
+] as const;
+export type SheetRowKind = (typeof SHEET_ROW_KINDS)[number];
+
+/** Named sheet heights: half the screen, or as tall as the platform allows. */
+export const SHEET_HEIGHTS = ['half', 'full'] as const;
+export type SheetHeight = (typeof SHEET_HEIGHTS)[number];
+/** A height a sheet can rest at: a named height or CSS px. */
+export type SheetDetent = SheetHeight | number;
 
 export interface ConfigureTabBarOptions {
   /** iOS: UIKit-managed tabs and navigation, including Duo's vertical rail.
    * Android: a Material 3 navigation bar, or a navigation rail on wide windows.
    * Defaults to the legacy overlay. Adaptive mode supports up to five tabs;
    * use navigation buttons instead of `accessory`. Ignored on macOS. */
-  layout?: 'overlay' | 'adaptive';
+  layout?: TabBarLayout;
+  /**
+   * Overlay layout only. `floating` (default): a capsule above the bottom edge
+   * (Liquid Glass on iOS 26). `docked`: a solid, full-width bar on the bottom
+   * edge that extends under the home indicator / system navigation bar; an
+   * `accessory` becomes its last item. Ignored with `layout: 'adaptive'` and
+   * on macOS.
+   */
+  style?: TabBarStyle;
+  /**
+   * Overlay layout only: spacing around the bar, in CSS px. Unset values keep
+   * the default.
+   * - `docked`: `top` / `bottom` add space above / below the row of items
+   *   inside the solid bar (default 0); `horizontal` insets the row from the
+   *   sides (default 0).
+   * - `floating`: `horizontal` is the gap between the capsule and the screen
+   *   sides, `bottom` the gap above the bottom safe area (Android default
+   *   16 / 8; on iOS added to the system's own placement, default 0). `top`
+   *   does not apply.
+   */
+  padding?: Padding;
+  /** Overlay layout only: `fill` spreads the items across the bar, `centered`
+   * hugs them in the middle, `automatic` (default) lets the platform decide. */
+  itemPositioning?: ItemPositioning;
+  /** Overlay layout only: height of the row of items in CSS px, excluding the
+   * home-indicator / navigation-bar area. Default: docked 50 (iOS) / 80
+   * (Android), floating capsule 64 (Android). The iOS floating capsule is the
+   * system tab bar and keeps its own height. */
+  height?: number;
+  /** Overlay layout only: width of one item when the items are centred, CSS
+   * px (default 88; iOS floating: the system's, via `UITabBar.itemWidth`). */
+  itemWidth?: number;
+  /** Overlay layout only: gap between items, CSS px (default 0; iOS
+   * floating: the system's, via `UITabBar.itemSpacing`). */
+  itemSpacing?: number;
   items: TabItem[];
   /** Tab to select initially; defaults to the first item. */
   selectedId?: string;
@@ -57,55 +155,69 @@ export interface ConfigureTabBarOptions {
   accessory?: TabBarAccessory;
 }
 
+/** The edges {@link Padding} sets. */
+export const PADDING_EDGES = ['top', 'bottom', 'horizontal'] as const;
+export type PaddingEdge = (typeof PADDING_EDGES)[number];
+
+/** Edge spacing in CSS px; unset values keep the default. See
+ * {@link ConfigureTabBarOptions.padding} and {@link ComponentProps.padding}. */
+export type Padding = Partial<Record<PaddingEdge, number>>;
+
 /** Space the web content should reserve so the floating bar doesn't cover it. */
 export interface TabBarInsets {
   /** Bar height + bottom safe area, in CSS points. */
   bottom: number;
 }
 
-/** Kind of native overlay component. */
-export type ComponentKind =
-  | 'switch'
-  | 'button'
-  | 'slider'
-  | 'progress'
-  | 'image'
-  | 'glass'
+/** Every component kind, in the order of {@link ComponentKind}. */
+export const COMPONENT_KINDS = [
+  'switch',
+  'button',
+  'slider',
+  'progress',
+  'image',
+  'glass',
   /** A layout container (stack) arranging its `children` along `props.axis` —
    * compose your own nav (bar or sidebar) from it; imposes no layout. */
-  | 'container'
+  'container',
   /** The system tab bar as a component: `props.items` are the tabs; selection
    * arrives as a `select` event whose `detail` is the chosen tab id. */
-  | 'tabBar'
+  'tabBar',
   /** A segmented control (the HIG "tab view"), on a Liquid Glass capsule on
    * iOS 26: `props.items` are the segments (an item `badge` renders as a
    * colored pill); selection arrives as a `select` event whose `detail` is the
    * chosen item id. iOS and Android (a Material 3 segmented button). */
-  | 'segmented';
+  'segmented',
+] as const;
+/** Kind of native overlay component. */
+export type ComponentKind = (typeof COMPONENT_KINDS)[number];
 
-/** Where a component is pinned, relative to the window/safe area. */
-export type ComponentAnchor =
-  | 'topLeading'
-  | 'topTrailing'
-  | 'bottomLeading'
-  | 'bottomTrailing'
-  | 'center'
+/** Every anchor, in the order of {@link ComponentAnchor}. */
+export const COMPONENT_ANCHORS = [
+  'topLeading',
+  'topTrailing',
+  'bottomLeading',
+  'bottomTrailing',
+  'center',
   /** Centered against one safe-area edge — for docking a nav container as a
    * bottom bar or a side rail. `props.inset` sets the gap from the edge. */
-  | 'bottom'
-  | 'top'
-  | 'leading'
-  | 'trailing'
+  'bottom',
+  'top',
+  'leading',
+  'trailing',
   /** Position by `props.x`/`props.y` (CSS points from the top-left). */
-  | 'absolute'
+  'absolute',
   /** Cover the whole window, resizing with it. */
-  | 'fill'
+  'fill',
   /** Position by `props.x`/`props.y` in *document* coordinates (CSS points
    * from the top of the page). The view lives inside the webview's scroll view
    * and scrolls with the content natively — no per-frame JS sync — and
    * `props.stickyTop` pins it like `position: sticky`. iOS and Android (Android
    * follows the WebView's scroll and zoom); macOS treats it as `absolute`. */
-  | 'document';
+  'document',
+] as const;
+/** Where a component is pinned, relative to the window/safe area. */
+export type ComponentAnchor = (typeof COMPONENT_ANCHORS)[number];
 
 /** Per-kind properties. All optional; irrelevant fields are ignored. */
 export interface ComponentProps {
@@ -160,9 +272,9 @@ export interface ComponentProps {
 
   // ── `container` layout ──────────────────────────────────────────────────
   /** `horizontal` (a bar) or `vertical` (a sidebar). Default `horizontal`. */
-  axis?: 'horizontal' | 'vertical';
+  axis?: ContainerAxis;
   /** Cross-axis alignment of children. Default `center`. */
-  align?: 'center' | 'leading' | 'trailing' | 'fill';
+  align?: ContainerAlignment;
   /** Gap between children, in points. */
   spacing?: number;
   /** Gap from the anchored safe-area edge, in points. */
@@ -182,7 +294,23 @@ export interface ComponentProps {
    * `fill` spreads them across the full width, `centered` hugs them in the
    * middle, `automatic` (default) lets the system decide.
    */
-  itemPositioning?: 'fill' | 'centered' | 'automatic';
+  itemPositioning?: ItemPositioning;
+  /** `tabBar`: width of one item, CSS px (default 76). */
+  itemWidth?: number;
+  /** `tabBar`: gap between items, CSS px (default the platform's). */
+  itemSpacing?: number;
+
+  // ── surface ──────────────────────────────────────────────────────────────
+  /** Space between the content and its surface, CSS px: the glass capsule of a
+   * `glass: true` control (default top/bottom 10, horizontal 14), or a
+   * button's own background (default the platform's). */
+  padding?: Padding;
+  /** Minimum height of the glass capsule around a `glass: true` control, CSS
+   * px (default 44). */
+  minHeight?: number;
+  /** `regular` (default) or `clear`, the more transparent glass
+   * (`UIGlassEffect.Style`; a lighter fill on Android). */
+  glassStyle?: GlassStyle;
 
   // ── navigation-bar `button` ─────────────────────────────────────────────
   /**
@@ -213,7 +341,7 @@ export interface CreateComponentOptions {
    * Set props.label for VoiceOver; an image/symbol hides the visible title.
    * Clicks use the usual component event. Anchor/dx/dy are ignored.
    * Top-level components only: it is rejected on `children`. */
-  navigation?: 'leading' | 'trailing';
+  navigation?: NavigationPlacement;
   /** Stable identifier, reported back in component events. */
   id: string;
   kind: ComponentKind;
@@ -242,7 +370,7 @@ export interface ComponentEvent {
   id: string;
   /** `click` (button), `change` (switch/slider), or `select` (tab bar,
    * segmented control, navigation-button menu). */
-  event: 'click' | 'change' | 'select';
+  event: ComponentEventName;
   /** Switch state, on `change` events from switches. */
   on?: boolean;
   /** Slider value, on `change` events from sliders. */
@@ -341,6 +469,42 @@ export async function getTabBarInsets(): Promise<TabBarInsets> {
   return await invoke('plugin:system-components|get_tab_bar_insets');
 }
 
+
+/**
+ * Forces native UI light or dark, or back to the system setting: the tab bar,
+ * components, sheets and status-bar icons on iOS and Android, and the app
+ * theme on desktop (Tauri's `setTheme`). The webview's own colours stay
+ * yours to switch; on iOS the webview's `prefers-color-scheme` follows the
+ * forced appearance too.
+ */
+export async function setAppearance(appearance: Appearance): Promise<void> {
+  await invoke('plugin:system-components|set_appearance', { options: { appearance } });
+}
+
+/** Window edges covered by system UI, in CSS px. */
+export interface SafeAreaInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * Edges covered by the status bar, display cutout, home indicator and system
+ * navigation bar, in CSS px. Android's WebView reports `0` for every
+ * `env(safe-area-inset-*)` while drawing edge to edge, so use this there
+ * (on iOS it matches `env()`). Zero on desktop.
+ */
+export async function getSafeAreaInsets(): Promise<SafeAreaInsets> {
+  return await invoke('plugin:system-components|get_safe_area_insets');
+}
+
+/** Fires when {@link getSafeAreaInsets} would return new values (rotation,
+ * system bars changing). iOS/Android. */
+export async function onSafeAreaChanged(handler: (insets: SafeAreaInsets) => void) {
+  return addPluginListener('system-components', 'safeAreaChanged', handler);
+}
+
 /**
  * Listens for user taps on the native tab bar. Drive your page switching
  * from this. iOS/Android/macOS (never fires elsewhere).
@@ -385,7 +549,7 @@ export interface SheetRow {
    * `textfield`, `toggle`, `datetime`, `select`, `submit` (→ `sheetSubmit`).
    * Defaults to `action`.
    */
-  kind?: 'header' | 'action' | 'text' | 'textfield' | 'toggle' | 'datetime' | 'select' | 'submit';
+  kind?: SheetRowKind;
   label: string;
   /** Secondary line. */
   detail?: string;
@@ -413,6 +577,18 @@ export interface PresentSheetOptions {
   /** Hex accent `#RRGGBB[AA]` for badges. */
   tint?: string;
   rows: SheetRow[];
+  /** Heights the sheet can rest at: `'half'` (half the screen), `'full'` (as
+   * tall as the platform allows) or a height in CSS px. Default
+   * `['half', 'full']`. iOS 15 has no custom heights and rounds a number to the
+   * nearest named one; Android uses the smallest and largest. */
+  detents?: SheetDetent[];
+  /** Show the drag handle at the top. Default true. */
+  grabber?: boolean;
+  /** Top corner radius in CSS px. Default 24 on iOS, Material's on Android. */
+  cornerRadius?: number;
+  /** Swiping down or tapping outside closes the sheet. Default true; `false`
+   * keeps it up until {@link dismissSheet} or a submit row closes it. */
+  dismissible?: boolean;
 }
 
 export interface SheetRowEvent {
@@ -442,9 +618,9 @@ export interface SheetSubmitEvent {
 
 /**
  * Presents a native bottom sheet whose rows are rendered natively from
- * `rows`: a Liquid Glass sheet on iOS (detents, grabber, drag-to-dismiss), a
- * Material `BottomSheetDialog` on Android (drag-to-dismiss, no configurable
- * detents). Rejects on
+ * `rows`: a Liquid Glass sheet on iOS, a Material `BottomSheetDialog` on
+ * Android. `detents`, `grabber`, `cornerRadius` and `dismissible` work on
+ * both. Rejects on
  * macOS/Windows/Linux (use an HTML sheet there). Row taps arrive through
  * {@link onSheetRow}; user dismissal through {@link onSheetDismissed}.
  */

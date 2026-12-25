@@ -13,9 +13,10 @@ final class ComponentTabBar: UITabBar, UITabBarDelegate {
 
     /// Side of bitmap tab icons (avatars), in points.
     private static let imageSide: CGFloat = 26
-    /// Approximate width of one tab slot (icon + label), in points — used only
-    /// to derive an intrinsic width (see below).
-    private static let itemWidth: CGFloat = 76
+    /// Default width of one tab slot (icon + label), in points — used to derive
+    /// an intrinsic width (see below). `props.itemWidth` overrides it.
+    private static let defaultItemWidth: CGFloat = 76
+    private var slotWidth: CGFloat = defaultItemWidth
 
     /// A standalone `UITabBar` reports *no intrinsic width* — it expects a
     /// `UITabBarController` to size it — so dropped into a self-sizing container
@@ -25,15 +26,21 @@ final class ComponentTabBar: UITabBar, UITabBarDelegate {
     /// account button) on its own, with no caller-supplied dimensions.
     override var intrinsicContentSize: CGSize {
         guard let count = items?.count, count > 0 else { return super.intrinsicContentSize }
-        let width = CGFloat(count) * Self.itemWidth
+        let width = CGFloat(count) * slotWidth + CGFloat(max(0, count - 1)) * itemSpacing
         let fitted = sizeThatFits(CGSize(width: width, height: 0)).height
         return CGSize(width: width, height: fitted > 0 ? fitted : super.intrinsicContentSize.height)
     }
 
     func configure(
         items: [TabItemArgs], selectedId: String?, tint: UIColor?,
-        itemPositioning: String?, onSelect: @escaping (String) -> Void
+        itemPositioning: String?, itemWidth: Double? = nil, itemSpacing: Double? = nil,
+        onSelect: @escaping (String) -> Void
     ) {
+        // 0 (or less) means "the system's width" for UIKit; keep the default slot then.
+        slotWidth = itemWidth.flatMap { $0 > 0 ? CGFloat($0) : nil } ?? Self.defaultItemWidth
+        // 0 = the system's own width / spacing.
+        self.itemWidth = itemWidth.map { CGFloat($0) } ?? 0
+        self.itemSpacing = itemSpacing.map { CGFloat($0) } ?? 0
         onSelectId = onSelect
         delegate = self
         switch itemPositioning {
@@ -188,7 +195,9 @@ enum TabBarComponent: ComponentBuilder {
             items: props?.items ?? [],
             selectedId: props?.selectedId,
             tint: props?.tint.flatMap(ColorUtil.from(hex:)),
-            itemPositioning: props?.itemPositioning
+            itemPositioning: props?.itemPositioning,
+            itemWidth: props?.itemWidth,
+            itemSpacing: props?.itemSpacing
         ) { tabId in emit(id, "select", nil, nil, tabId) }
         // Compose at the glass-pill height so siblings align to the pill.
         return GlassSizedTabBar(bar: bar)

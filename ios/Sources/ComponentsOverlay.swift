@@ -101,11 +101,26 @@ final class ScrollPin {
 /// A glass capsule whose corner radius never exceeds half its height: a fixed
 /// radius larger than that draws pointed, lens-shaped ends on short capsules.
 final class GlassCapsuleView: UIVisualEffectView {
+    /// `cornerRadius` prop; capped at half the height either way.
+    var maxCornerRadius: CGFloat = 24
+
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerCurve = .continuous
-        layer.cornerRadius = min(24, bounds.height / 2)
+        layer.cornerRadius = min(maxCornerRadius, bounds.height / 2)
     }
+}
+
+/// The glass effect for `glassStyle` (iOS 26), a material blur before that.
+func makeGlassEffect(style: String?, tint: UIColor? = nil) -> UIVisualEffect {
+    #if compiler(>=6.2)
+    if #available(iOS 26.0, *) {
+        let glass = UIGlassEffect(style: style == "clear" ? .clear : .regular)
+        glass.tintColor = tint
+        return glass
+    }
+    #endif
+    return UIBlurEffect(style: style == "clear" ? .systemUltraThinMaterial : .systemMaterial)
 }
 
 final class ComponentsOverlayController: UIViewController {
@@ -201,7 +216,7 @@ final class ComponentsOverlayController: UIViewController {
         guard let control = ComponentRegistry.make(args, ctx) else { return nil }
         var container = control
         if args.props?.glass ?? false {
-            container = wrapInGlassCapsule(control)
+            container = wrapInGlassCapsule(control, props: args.props)
         }
         components[args.id] = (container, control, args.kind)
         return container
@@ -257,34 +272,32 @@ final class ComponentsOverlayController: UIViewController {
 
     // MARK: layout helpers
 
-    private func wrapInGlassCapsule(_ control: UIView) -> UIView {
-        let effect: UIVisualEffect
-        // UIGlassEffect ships in the iOS 26 SDK (Xcode 26 / Swift 6.2); compile
-        // it out on older SDKs that lack the symbol.
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            effect = UIGlassEffect()
-        } else {
-            effect = UIBlurEffect(style: .systemMaterial)
-        }
-        #else
-        effect = UIBlurEffect(style: .systemMaterial)
-        #endif
-        let capsule = GlassCapsuleView(effect: effect)
+    private func wrapInGlassCapsule(_ control: UIView, props: ComponentPropsArgs?) -> UIView {
+        let capsule = GlassCapsuleView(
+            effect: makeGlassEffect(
+                style: props?.glassStyle, tint: props?.tint.flatMap(ColorUtil.from(hex:))))
+        if let radius = props?.cornerRadius { capsule.maxCornerRadius = CGFloat(radius) }
+        let vTop = CGFloat(props?.padding?.top ?? 10)
+        let vBottom = CGFloat(props?.padding?.bottom ?? 10)
+        let side = CGFloat(props?.padding?.horizontal ?? 14)
         capsule.clipsToBounds = true
         control.translatesAutoresizingMaskIntoConstraints = false
         capsule.contentView.addSubview(control)
         // Thin controls (a progress bar is ~4 pt) are centred in a capsule at least
         // 44 pt tall, so every glass capsule has the same rounded ends.
-        let fit = control.topAnchor.constraint(equalTo: capsule.contentView.topAnchor, constant: 10)
+        let fit = control.topAnchor.constraint(equalTo: capsule.contentView.topAnchor, constant: vTop)
         fit.priority = .defaultHigh
+        // Centred between the two insets, so unequal top/bottom padding shifts it.
+        let center = control.centerYAnchor.constraint(
+            equalTo: capsule.contentView.centerYAnchor, constant: (vTop - vBottom) / 2)
         NSLayoutConstraint.activate([
-            control.leadingAnchor.constraint(equalTo: capsule.contentView.leadingAnchor, constant: 14),
-            control.trailingAnchor.constraint(equalTo: capsule.contentView.trailingAnchor, constant: -14),
-            control.centerYAnchor.constraint(equalTo: capsule.contentView.centerYAnchor),
-            control.topAnchor.constraint(greaterThanOrEqualTo: capsule.contentView.topAnchor, constant: 10),
+            control.leadingAnchor.constraint(equalTo: capsule.contentView.leadingAnchor, constant: side),
+            control.trailingAnchor.constraint(equalTo: capsule.contentView.trailingAnchor, constant: -side),
+            center,
+            control.topAnchor.constraint(greaterThanOrEqualTo: capsule.contentView.topAnchor, constant: vTop),
+            control.bottomAnchor.constraint(lessThanOrEqualTo: capsule.contentView.bottomAnchor, constant: -vBottom),
             fit,
-            capsule.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            capsule.heightAnchor.constraint(greaterThanOrEqualToConstant: CGFloat(props?.minHeight ?? 44)),
         ])
         return capsule
     }

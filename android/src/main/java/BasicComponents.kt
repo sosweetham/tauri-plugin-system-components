@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,14 +176,25 @@ private object BasicButtonRenderer : ComponentRenderer {
         }
 
         if (label == null && hasIcon) {
-            // Icon-only → round icon button.
+            // Icon-only → round icon button. `padding` sizes it around the 24 dp icon
+            // (Material's 40 dp button = 8 dp on each side).
+            val ip = props.padding
+            val iconButton =
+                if (ip == null) {
+                    named
+                } else {
+                    val side = cssDp(ip.horizontal, 8.dp).coerceAtLeast(0.dp)
+                    val top = cssDp(ip.top, 8.dp).coerceAtLeast(0.dp)
+                    val bottom = cssDp(ip.bottom, 8.dp).coerceAtLeast(0.dp)
+                    named.size(width = 24.dp + side * 2, height = 24.dp + top + bottom)
+                }
             if (prominent) {
                 val colors = if (tint != null) {
                     IconButtonDefaults.filledIconButtonColors(containerColor = tint, contentColor = basicContentColorOn(tint))
                 } else {
                     IconButtonDefaults.filledIconButtonColors()
                 }
-                FilledIconButton(onClick = onClick, modifier = named, colors = colors) {
+                FilledIconButton(onClick = onClick, modifier = iconButton, colors = colors) {
                     BasicButtonIcon(bitmap, symbol, circular)
                 }
             } else {
@@ -190,15 +203,28 @@ private object BasicButtonRenderer : ComponentRenderer {
                 } else {
                     IconButtonDefaults.filledTonalIconButtonColors()
                 }
-                FilledTonalIconButton(onClick = onClick, modifier = named, colors = colors) {
+                FilledTonalIconButton(onClick = onClick, modifier = iconButton, colors = colors) {
                     BasicButtonIcon(bitmap, symbol, circular)
                 }
             }
             return
         }
 
-        val padding: PaddingValues =
+        val defaultPadding: PaddingValues =
             if (hasIcon) ButtonDefaults.ButtonWithIconContentPadding else ButtonDefaults.ContentPadding
+        val p = props.padding
+        val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val padding: PaddingValues =
+            if (p == null) {
+                defaultPadding
+            } else {
+                PaddingValues(
+                    start = cssDp(p.horizontal, defaultPadding.calculateStartPadding(dir)).coerceAtLeast(0.dp),
+                    end = cssDp(p.horizontal, defaultPadding.calculateEndPadding(dir)).coerceAtLeast(0.dp),
+                    top = cssDp(p.top, defaultPadding.calculateTopPadding()).coerceAtLeast(0.dp),
+                    bottom = cssDp(p.bottom, defaultPadding.calculateBottomPadding()).coerceAtLeast(0.dp),
+                )
+            }
         if (prominent) {
             val colors = if (tint != null) {
                 ButtonDefaults.buttonColors(containerColor = tint, contentColor = basicContentColorOn(tint))

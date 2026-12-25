@@ -1,5 +1,5 @@
 <script>
-  import { isAndroid } from '../playground.svelte.js';
+  import { isAndroid, pg } from '../playground.svelte.js';
 
   let { glass = null, nativeBar = false } = $props();
 </script>
@@ -16,9 +16,15 @@
       {:else}
         inside a blur capsule (macOS pre-26 fallback).
       {/if}
+    {:else if nativeBar && isAndroid && pg.layout === 'overlay' && pg.tabStyle === 'docked'}
+      The bar below is a native Material 3 navigation bar, drawn with Jetpack
+      Compose and docked to the bottom edge.
     {:else if nativeBar && isAndroid}
       The bar below is a native Material 3 navigation bar, drawn with Jetpack
       Compose over this webview as a translucent capsule.
+    {:else if nativeBar && pg.layout === 'overlay' && pg.tabStyle === 'docked'}
+      The bar below is a native UIKit bar docked to the bottom edge — the
+      solid alternative to the floating Liquid Glass capsule.
     {:else if nativeBar}
       The bar below is a real UIKit <code>UITabBar</code> floating over this
       webview — on iOS 26 it's Liquid Glass, refracting this gradient as you

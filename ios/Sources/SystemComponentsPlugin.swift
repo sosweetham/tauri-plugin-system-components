@@ -33,6 +33,10 @@ class AccessoryArgs: Decodable {
     let id: String
     let sfSymbol: String?
     let image: String?
+    /// Diameter, points; default the bar's height.
+    let size: Double?
+    /// Gap from the bar, points; default 14.
+    let gap: Double?
 }
 
 class ConfigureTabBarArgs: Decodable {
@@ -43,6 +47,44 @@ class ConfigureTabBarArgs: Decodable {
     let tint: String?
     /// Optional circular account button floated beside the bar.
     let accessory: AccessoryArgs?
+    /// Overlay layout: "floating" (default) or "docked".
+    let style: String?
+    /// Overlay layout: spacing around the bar, in points.
+    let padding: PaddingArgs?
+    /// Overlay layout: "fill" | "centered" | "automatic".
+    let itemPositioning: String?
+    /// Overlay layout: item row height, points.
+    let height: Double?
+    /// Overlay layout: item width when centred, points.
+    let itemWidth: Double?
+    /// Overlay layout: gap between items, points.
+    let itemSpacing: Double?
+}
+
+class PaddingArgs: Decodable {
+    let top: Double?
+    let bottom: Double?
+    let horizontal: Double?
+}
+
+/// A sheet height: "half", "full", or a height in points.
+enum DetentArg: Decodable {
+    case named(String)
+    case height(Double)
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let v = try? c.decode(Double.self) {
+            self = .height(v)
+        } else {
+            self = .named(try c.decode(String.self))
+        }
+    }
+}
+
+class SetAppearanceArgs: Decodable {
+    /// "light" | "dark" | "system"
+    let appearance: String
 }
 
 class SelectTabArgs: Decodable {
@@ -84,6 +126,14 @@ class PresentSheetArgs: Decodable {
     let id: String
     let tint: String?
     let rows: [SheetRowArgs]
+    /// "half" | "full" | height in points; default half + full.
+    let detents: [DetentArg]?
+    /// Drag handle; default true.
+    let grabber: Bool?
+    /// Top corner radius in points; default 24.
+    let cornerRadius: Double?
+    /// Swipe down / tap outside closes it; default true.
+    let dismissible: Bool?
 }
 
 class DismissSheetArgs: Decodable {
@@ -99,10 +149,55 @@ class SystemComponentsPlugin: Plugin {
     /// Restores the layout viewport WebKit shrinks for the input accessory bar
     /// and then forgets to give back. See KeyboardViewportGuard.
     private var keyboardGuard: KeyboardViewportGuard?
+    private var safeAreaObserver: SafeAreaObserverView?
 
     @objc public override func load(webview: WKWebView) {
         self.webView = webview
         self.keyboardGuard = KeyboardViewportGuard(webView: webview)
+        let observer = SafeAreaObserverView(frame: webview.bounds)
+        observer.onChange = { [weak self] insets in
+            self?.trigger("safeAreaChanged", data: Self.payload(insets))
+        }
+        webview.addSubview(observer)
+        safeAreaObserver = observer
+    }
+
+    private static func payload(_ insets: UIEdgeInsets) -> JSObject {
+        [
+            "top": Double(insets.top), "right": Double(insets.right),
+            "bottom": Double(insets.bottom), "left": Double(insets.left),
+        ]
+    }
+
+    /// Forces every window light or dark (`.unspecified` follows the system):
+    /// bars, components and sheets are UIKit views in those windows, and the
+    /// webview's `prefers-color-scheme` follows its window too.
+    @objc public func setAppearance(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(SetAppearanceArgs.self)
+        let style: UIUserInterfaceStyle
+        switch args.appearance {
+        case "light": style = .light
+        case "dark": style = .dark
+        case "system": style = .unspecified
+        default:
+            invoke.reject("appearance must be light, dark or system")
+            return
+        }
+        DispatchQueue.main.async {
+            for scene in UIApplication.shared.connectedScenes {
+                for window in (scene as? UIWindowScene)?.windows ?? [] {
+                    window.overrideUserInterfaceStyle = style
+                }
+            }
+            invoke.resolve()
+        }
+    }
+
+    @objc public func getSafeAreaInsets(_ invoke: Invoke) {
+        DispatchQueue.main.async { [weak self] in
+            let insets = self?.webView?.window?.safeAreaInsets ?? self?.webView?.safeAreaInsets ?? .zero
+            invoke.resolve(Self.payload(insets))
+        }
     }
 
     @objc public func configureTabBar(_ invoke: Invoke) throws {
@@ -139,6 +234,11 @@ class SystemComponentsPlugin: Plugin {
             }
             // Idempotent: reconfiguring updates the mounted bar in place.
             let overlay = self.overlay ?? self.mount(on: host)
+            overlay.setDocked(args.style == "docked")
+            overlay.applyLayout(
+                top: args.padding?.top, bottom: args.padding?.bottom,
+                horizontal: args.padding?.horizontal, itemPositioning: args.itemPositioning,
+                height: args.height, itemWidth: args.itemWidth, itemSpacing: args.itemSpacing)
             overlay.apply(items: args.items, selectedId: args.selectedId)
             overlay.applyTint(args.tint.flatMap(ColorUtil.from(hex:)))
             if let acc = args.accessory {
@@ -146,7 +246,9 @@ class SystemComponentsPlugin: Plugin {
                 let image = acc.image.flatMap(ImageUtil.decode).map {
                     ImageUtil.icon($0, side: 50, circular: false)
                 }
-                overlay.setAccessory(id: acc.id, image: image, sfSymbol: acc.sfSymbol)
+                overlay.setAccessory(
+                    id: acc.id, image: image, sfSymbol: acc.sfSymbol,
+                    size: acc.size.map { CGFloat($0) }, gap: acc.gap.map { CGFloat($0) })
             } else {
                 overlay.setAccessory(id: nil, image: nil, sfSymbol: nil)
             }
@@ -329,6 +431,7 @@ class SystemComponentsPlugin: Plugin {
             // dismiss→present race/flicker) and we're done.
             if let existing = self.sheets[sheetId], existing.presentingViewController != nil {
                 existing.update(rows: mappedRows, tint: tintColor)
+                Self.applyPresentation(to: existing, args, host: host)
                 invoke.resolve()
                 return
             }
@@ -355,12 +458,7 @@ class SystemComponentsPlugin: Plugin {
                 self?.trigger("sheetDismissed", data: ["sheetId": sheetId])
                 self?.sheets[sheetId] = nil
             }
-            // Sheet detents / grabber are iOS 15+; iOS 14 gets a plain modal.
-            if #available(iOS 15.0, *), let pres = sheet.sheetPresentationController {
-                pres.detents = [.medium(), .large()]
-                pres.prefersGrabberVisible = true
-                pres.preferredCornerRadius = 24
-            }
+            Self.applyPresentation(to: sheet, args, host: host)
             // Drop any stale controller stored under this id that never made it
             // on screen, then register the new one.
             self.sheets[sheetId]?.dismiss(animated: false)
@@ -409,6 +507,50 @@ class SystemComponentsPlugin: Plugin {
         }
     }
 
+    /// Detents, grabber, corner radius and dismissibility; animated on a sheet
+    /// already on screen. Sheet presentation options are iOS 15+ (iOS 14 shows
+    /// a plain modal).
+    private static func applyPresentation(
+        to sheet: UIViewController, _ args: PresentSheetArgs, host: UIViewController
+    ) {
+        sheet.isModalInPresentation = !(args.dismissible ?? true)
+        guard #available(iOS 15.0, *), let pres = sheet.sheetPresentationController else { return }
+        let screen = host.view.window?.bounds.height ?? UIScreen.main.bounds.height
+        // (approximate height for ordering, dedup key, detent): UIKit wants them
+        // smallest first.
+        let entries: [(CGFloat, String, UISheetPresentationController.Detent)] =
+            (args.detents ?? [.named("half"), .named("full")]).compactMap {
+                switch $0 {
+                case .named("half"): return (screen / 2, "half", .medium())
+                case .named("full"): return (screen, "full", .large())
+                case .named: return nil
+                case .height(let h):
+                    guard h.isFinite, h > 0 else { return nil }
+                    let height = CGFloat(h)
+                    if #available(iOS 16.0, *) {
+                        return (
+                            min(height, screen), "height-\(h)",
+                            .custom(identifier: .init("height-\(h)")) { context in
+                                min(height, context.maximumDetentValue)
+                            }
+                        )
+                    }
+                    // iOS 15: no custom heights; round to the nearest named one.
+                    return height < screen * 0.75 ? (screen / 2, "half", .medium()) : (screen, "full", .large())
+                }
+            }
+        var seen = Set<String>()
+        let detents = entries.sorted { $0.0 < $1.0 }
+            .filter { seen.insert($0.1).inserted }
+            .map(\.2)
+        let apply = {
+            pres.detents = detents.isEmpty ? [.medium(), .large()] : detents
+            pres.prefersGrabberVisible = args.grabber ?? true
+            pres.preferredCornerRadius = CGFloat(args.cornerRadius ?? 24)
+        }
+        if sheet.presentingViewController != nil { pres.animateChanges(apply) } else { apply() }
+    }
+
     @objc public func dismissSheet(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(DismissSheetArgs.self)
         DispatchQueue.main.async { [weak self] in
@@ -435,7 +577,7 @@ class SystemComponentsPlugin: Plugin {
             UIView.transition(
                 with: overlay.view, duration: 0.25, options: .transitionCrossDissolve
             ) {
-                overlay.tabBar.isHidden = hidden
+                overlay.setBarHidden(hidden)
             }
             invoke.resolve()
         }

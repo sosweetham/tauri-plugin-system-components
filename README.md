@@ -212,6 +212,106 @@ Other commands: `removeTabBar`, `showTabBar`, `hideTabBar`,
 `selectTab(id)` (no event, mirrors AppKit/UIKit), `setBadge(id, value?)`
 (iOS and Android), `clearWindowGlass`.
 
+### Allowed values
+
+Every option that takes a fixed set of values has an exported list, and its
+type is derived from that list: `APPEARANCES`, `TAB_BAR_LAYOUTS`,
+`TAB_BAR_STYLES`, `ITEM_POSITIONINGS`, `SHEET_HEIGHTS`, `SHEET_ROW_KINDS`,
+`COMPONENT_KINDS`, `COMPONENT_ANCHORS`, `CONTAINER_AXES`,
+`CONTAINER_ALIGNMENTS`, `GLASS_STYLES`, `NAVIGATION_PLACEMENTS`,
+`COMPONENT_EVENTS` and `PADDING_EDGES`. Build pickers or validate input from
+them instead of repeating the strings:
+
+```ts
+import { APPEARANCES, setAppearance } from '@sosweetham/tauri-plugin-system-components-api';
+
+for (const appearance of APPEARANCES) addButton(appearance, () => setAppearance(appearance));
+```
+
+### Tab bar style
+
+The overlay bar floats as a capsule by default: Liquid Glass on iOS 26 and a
+translucent Material capsule on Android. iOS 14–25 has no floating tab bar and
+shows the classic full-width translucent `UITabBar` instead. Pass
+`style: 'docked'` for a solid, full-width bar on the bottom edge instead; it
+extends under the home indicator or system navigation bar, and an `accessory`
+becomes its last item. iOS builds it from UIKit controls, because a standalone
+`UITabBar` always floats on iOS 26; Android uses a Material 3
+`NavigationBar`. Ignored with `layout: 'adaptive'` and on macOS.
+
+```ts
+await configureTabBar({ items, selectedId: 'home', style: 'docked' });
+```
+
+Both overlay styles take `padding` (CSS px; unset values keep the default),
+`itemPositioning` (`'fill' | 'centered' | 'automatic'`, default `automatic`:
+fill on phones, centred on wide windows), `height` (the row of items; default
+docked 50 on iOS / 80 on Android, floating 64 on Android; the iOS floating
+capsule is the system tab bar and keeps its own), `itemWidth` (centred items,
+default 88) and `itemSpacing` (default 0). The accessory takes `size` (default
+the bar's height) and `gap` (default 14).
+
+- **docked**: `top` / `bottom` add space above / below the row of items
+  inside the solid bar, `horizontal` insets the row from the sides. Default 0.
+- **floating**: `horizontal` is the capsule's gap from the screen sides,
+  `bottom` its gap from the bottom safe area (Android default 16 / 8; on iOS
+  added to the system's own placement, default 0). `top` does not apply.
+
+```ts
+await configureTabBar({
+  items, style: 'docked', padding: { top: 6, bottom: 4 }, itemPositioning: 'centered',
+});
+```
+
+### Sheets
+
+`presentSheet` renders `rows` natively (Liquid Glass on iOS, Material on
+Android). Presentation options, on Android and iOS 15+ (iOS 14 shows a plain
+modal that ignores them, apart from `dismissible`):
+
+| Option | Default | |
+|---|---|---|
+| `detents` | `['half', 'full']` | Heights it can rest at: `'half'`, `'full'` (as tall as the platform allows) or a number in CSS px. iOS 15 rounds numbers to the nearest named height; Android uses the smallest and largest. |
+| `grabber` | `true` | Drag handle at the top. |
+| `cornerRadius` | 24 (iOS), Material's (Android) | Top corner radius, CSS px. |
+| `dismissible` | `true` | `false` blocks swipe-down and tap-outside; close it with `dismissSheet` or a submit row. |
+
+### Component surfaces
+
+Every component takes `padding` (the glass capsule around a `glass: true`
+control, default top/bottom 10 and horizontal 14, or a button's own content
+padding), `minHeight` (the glass capsule, default 44), `glassStyle`
+(`'regular'` or `'clear'`, the more transparent `UIGlassEffect.Style`; a
+lighter fill on Android) and `cornerRadius` (glass capsules cap it at half
+their height). The `tabBar` component also takes `itemWidth` (default 76) and
+`itemSpacing`. These are read when the component is created.
+
+### Light and dark
+
+`setAppearance('light' | 'dark' | 'system')` forces native UI light or dark,
+or back to the system setting: the tab bar, components, sheets and status-bar
+icons on iOS and Android, and Tauri's app theme on desktop. Your page's own
+colours stay yours to switch. On iOS the webview's `prefers-color-scheme`
+follows the forced appearance; on Android it keeps following the system.
+
+### Safe areas
+
+Android's WebView draws under the status and navigation bars but reports `0`
+for every `env(safe-area-inset-*)`. `getSafeAreaInsets()` returns the real
+insets (status bar, cutout, home indicator, navigation bar) in CSS px on iOS
+and Android, and `onSafeAreaChanged` reports changes such as rotation. Desktop
+returns zeros.
+
+```ts
+const paint = (insets) => {
+  for (const edge of ['top', 'right', 'bottom', 'left'])
+    document.documentElement.style.setProperty(`--safe-${edge}`, `${insets[edge]}px`);
+};
+paint(await getSafeAreaInsets());
+await onSafeAreaChanged(paint);
+// CSS: padding-top: var(--safe-top, env(safe-area-inset-top));
+```
+
 `onTabSelected` subscribes to both transports under the hood — the mobile
 plugin event channel on iOS and Android, and the `system-components://tab-selected` Tauri event
 on macOS — so app code is identical everywhere.

@@ -11,6 +11,10 @@
     updateComponent,
     removeComponent,
     onComponentEvent,
+    APPEARANCES,
+    TAB_BAR_STYLES,
+    ITEM_POSITIONINGS,
+    PADDING_EDGES,
   } from '@sosweetham/tauri-plugin-system-components-api';
   import {
     pg,
@@ -18,8 +22,38 @@
     currentAvatar,
     readFileAsDataUrl,
     setLayout,
+    setTabStyle,
+    setTheme,
+    refreshBottomPad,
     isMobile,
   } from '../playground.svelte.js';
+
+  // The values come from the plugin; only the wording is this app's.
+  const LABELS = {
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
+    floating: 'Floating pill',
+    docked: 'Solid bar',
+    automatic: 'Automatic',
+    fill: 'Fill',
+    centered: 'Centered',
+  };
+  const SIZES = [
+    ['height', 'height', 32, 96],
+    ['itemWidth', 'item width', 48, 140],
+    ['itemSpacing', 'item spacing', 0, 32],
+  ];
+  /** Spawned components: the clear glass variant and a roomier capsule. */
+  let clearGlass = $state(false);
+  let roomyCapsules = $state(false);
+
+  /** Re-applies the overlay bar after a layout knob changed. */
+  async function applyBarLayout() {
+    if (!nativeBar || pg.layout !== 'overlay') return;
+    await applyTabBar(selected);
+    await refreshBottomPad();
+  }
 
   let { glass = null, nativeBar = false, selected = 'settings' } = $props();
   let status = $state('');
@@ -72,6 +106,14 @@
   });
   onDestroy(() => listener?.unregister());
 
+  /** Surface props for the glass-wrapped demo components. */
+  function surface() {
+    return {
+      glassStyle: clearGlass ? 'clear' : 'regular',
+      ...(roomyCapsules ? { padding: { top: 16, bottom: 16, horizontal: 22 }, minHeight: 56 } : {}),
+    };
+  }
+
   async function toggleComponents() {
     if (componentsOn) {
       for (const id of COMPONENT_IDS) {
@@ -84,7 +126,7 @@
       id: 'demo-switch',
       kind: 'switch',
       anchor: 'topTrailing',
-      props: { glass: true, on: true },
+      props: { glass: true, on: true, ...surface() },
     });
     await createComponent({
       id: 'demo-avatar',
@@ -104,14 +146,14 @@
       kind: 'slider',
       anchor: 'bottomTrailing',
       dy: 96,
-      props: { glass: true, min: 0, max: 100, value: 40 },
+      props: { glass: true, min: 0, max: 100, value: 40, ...surface() },
     });
     await createComponent({
       id: 'demo-progress',
       kind: 'progress',
       anchor: 'bottomLeading',
       dy: 96,
-      props: { glass: true, value: 0.4 },
+      props: { glass: true, value: 0.4, ...surface() },
     });
     componentsOn = true;
   }
@@ -129,6 +171,128 @@
 <div class="card">
   <h1>Settings</h1>
   <p class="muted">Debug controls for the plugin commands.</p>
+</div>
+
+<div class="card">
+  <h2>Theme &amp; tab bar</h2>
+  <p class="muted">
+    The theme switches this page and native UI: tab bar, components, sheets
+    and status-bar icons (<code>setAppearance</code>).
+  </p>
+  <div class="choices" role="group" aria-label="Theme">
+    {#each APPEARANCES.map((v) => [v, LABELS[v]]) as [value, label] (value)}
+      <button
+        aria-pressed={pg.theme === value}
+        onclick={() => run(`theme: ${label}`, () => setTheme(value))}>{label}</button
+      >
+    {/each}
+  </div>
+  <p class="muted">
+    Tab bar style: a capsule floating above the bottom edge, or a solid
+    full-width bar docked to it (<code>style: 'docked'</code>).
+    {#if nativeBar && pg.layout === 'adaptive'}
+      The adaptive layout uses the system bar; switch back to the overlay to
+      see this.
+    {:else if nativeBar && !isMobile}
+      macOS keeps its segmented control.
+    {/if}
+  </p>
+  <div class="choices" role="group" aria-label="Tab bar style">
+    {#each TAB_BAR_STYLES.map((v) => [v, LABELS[v]]) as [value, label] (value)}
+      <button
+        aria-pressed={pg.tabStyle === value}
+        onclick={() =>
+          run(`tab bar: ${label}`, () => setTabStyle(value, selected, nativeBar))}
+        >{label}</button
+      >
+    {/each}
+  </div>
+  <!-- Positioning, padding and sizes go to the native bar only; the HTML
+       fallback bar (Windows/Linux) has its own fixed layout. -->
+  {#if nativeBar}
+  <p class="muted">
+    Item positioning (<code>itemPositioning</code>) and bar padding
+    (<code>padding</code>, CSS px). Docked: space above and below the items
+    and their side inset. Floating: the capsule's gap from the sides and from
+    the bottom safe area; top does not apply.
+  </p>
+  <div class="choices" role="group" aria-label="Item positioning">
+    {#each ITEM_POSITIONINGS.map((v) => [v, LABELS[v]]) as [value, label] (value)}
+      <button
+        aria-pressed={pg.itemPositioning === value}
+        onclick={() =>
+          run(`positioning: ${label}`, async () => {
+            pg.itemPositioning = value;
+            await applyBarLayout();
+          })}>{label}</button
+      >
+    {/each}
+  </div>
+  {#each PADDING_EDGES as edge (edge)}
+    <div class="field">
+      <label>
+        {edge}
+        <input
+          type="range"
+          min="0"
+          max="48"
+          step="2"
+          value={pg.tabPadding[edge] ?? 0}
+          onchange={(e) =>
+            run(`padding ${edge}`, async () => {
+              pg.tabPadding[edge] = Number(e.currentTarget.value);
+              await applyBarLayout();
+            })}
+        />
+        {pg.tabPadding[edge] ?? 'default'}
+      </label>
+    </div>
+  {/each}
+  <p class="muted">
+    Sizes: <code>height</code> (row of items; the iOS floating capsule keeps
+    the system's), <code>itemWidth</code> (centred items) and
+    <code>itemSpacing</code>.
+  </p>
+  {#each SIZES as [key, label, min, max] (key)}
+    <div class="field">
+      <label>
+        {label}
+        <input
+          type="range"
+          {min}
+          {max}
+          step="2"
+          value={pg.tabSizing[key] ?? min}
+          onchange={(e) =>
+            run(label, async () => {
+              pg.tabSizing[key] = Number(e.currentTarget.value);
+              await applyBarLayout();
+            })}
+        />
+        {pg.tabSizing[key] ?? 'default'}
+      </label>
+    </div>
+  {/each}
+  <button
+    onclick={() =>
+      run('bar layout: defaults', async () => {
+        pg.tabPadding = { top: null, bottom: null, horizontal: null };
+        pg.tabSizing = { height: null, itemWidth: null, itemSpacing: null };
+        await applyBarLayout();
+      })}>Default padding &amp; sizes</button
+  >
+  {:else}
+    <p class="muted">
+      Item positioning, padding and sizes apply to the native bar (iOS,
+      Android, macOS).
+    </p>
+  {/if}
+  {#if pg.safe}
+    <p class="muted">
+      Safe area (CSS px, from <code>getSafeAreaInsets</code>): top {pg.safe.top}
+      · right {pg.safe.right} · bottom {pg.safe.bottom} · left {pg.safe.left}
+    </p>
+  {/if}
 </div>
 
 <div class="card">
@@ -231,6 +395,16 @@
       circular avatar image over the page. The slider drives the progress
       bar natively.
     </p>
+    <div class="field">
+      <label>
+        <input type="checkbox" bind:checked={clearGlass} disabled={componentsOn} /> Clear glass
+        (<code>glassStyle</code>)
+      </label>
+      <label>
+        <input type="checkbox" bind:checked={roomyCapsules} disabled={componentsOn} /> Roomy capsules
+        (<code>padding</code>, <code>minHeight</code>)
+      </label>
+    </div>
     <button onclick={() => run('components', toggleComponents)}>
       {componentsOn ? 'Remove components' : 'Spawn components'}
     </button>
