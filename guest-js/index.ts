@@ -32,6 +32,12 @@ export interface TabBarAccessory {
   id: string;
   sfSymbol?: string;
   image?: string;
+  /**
+   * Label where the accessory rides in the bar as its last item (docked, and
+   * any bar on iOS before 26), and its screen-reader name where it is a round
+   * button. Default `"Account"`.
+   */
+  title?: string;
   /** Diameter of the button, CSS px. Default: the bar's height. */
   size?: number;
   /** Gap between the bar and the button, CSS px. Default 14. */
@@ -387,12 +393,11 @@ export interface WindowGlassOptions {
 }
 
 export interface GlassSupport {
-  /** `true` when the real `NSGlassEffectView` (macOS 26+) is available. */
+  /** `true` when real Liquid Glass is available: iOS 26+ (app built with
+   * Xcode 26+) or macOS 26+. */
   supported: boolean;
-  /**
-   * `true` when `setWindowGlass` would use the `NSVisualEffectView` blur
-   * fallback instead of real glass.
-   */
+  /** `true` when iOS or macOS would draw a blur instead: an older system, or
+   * an iOS app built with an older Xcode. */
   fallback: boolean;
 }
 
@@ -562,7 +567,8 @@ export interface SheetRow {
   destructive?: boolean;
   /** Back-compat shorthand for `kind: 'header'`. */
   header?: boolean;
-  /** Initial value: `textfield` text / `datetime` ISO-8601 / `select` value. */
+  /** Initial value: `textfield` text / `datetime` ISO-8601 with a time zone,
+   * such as `date.toISOString()` / `select` value. */
   value?: string;
   /** Initial `toggle` state. */
   on?: boolean;
@@ -788,9 +794,9 @@ export async function onComponentEvent(
 }
 
 /**
- * Reports whether the real `NSGlassEffectView` (macOS 26+) is available,
- * or whether {@link setWindowGlass} would fall back to a blur. Resolves
- * `{ supported: false, fallback: false }` on iOS/Android/Windows/Linux.
+ * Reports whether real Liquid Glass is available (iOS 26+ in an app built with
+ * Xcode 26+, macOS 26+), or whether glass falls back to a blur. Resolves
+ * `{ supported: false, fallback: false }` on Android/Windows/Linux.
  */
 export async function isGlassSupported(): Promise<GlassSupport> {
   return await invoke('plugin:system-components|is_glass_supported');

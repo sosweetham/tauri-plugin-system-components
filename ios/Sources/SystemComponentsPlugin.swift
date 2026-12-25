@@ -33,6 +33,8 @@ class AccessoryArgs: Decodable {
     let id: String
     let sfSymbol: String?
     let image: String?
+    /// Label when it rides in the bar as an item, VoiceOver name otherwise; default "Account".
+    let title: String?
     /// Diameter, points; default the bar's height.
     let size: Double?
     /// Gap from the bar, points; default 14.
@@ -247,7 +249,7 @@ class SystemComponentsPlugin: Plugin {
                     ImageUtil.icon($0, side: 50, circular: false)
                 }
                 overlay.setAccessory(
-                    id: acc.id, image: image, sfSymbol: acc.sfSymbol,
+                    id: acc.id, image: image, sfSymbol: acc.sfSymbol, title: acc.title,
                     size: acc.size.map { CGFloat($0) }, gap: acc.gap.map { CGFloat($0) })
             } else {
                 overlay.setAccessory(id: nil, image: nil, sfSymbol: nil)

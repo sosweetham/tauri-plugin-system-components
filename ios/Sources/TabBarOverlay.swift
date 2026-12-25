@@ -64,6 +64,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     private var storedSelectedId: String?
     private var accessoryImage: UIImage?
     private var accessorySymbol: String?
+    private var accessoryTitle = TabBarOverlayController.defaultAccessoryTitle
 
     /// True unless this is an iOS 26 SDK build running on iOS 26+. Only there
     /// does the system tab bar render as a floating Liquid Glass pill; otherwise
@@ -87,6 +88,8 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     private var accessoryHeight: NSLayoutConstraint?
     private var accessoryCenterY: NSLayoutConstraint?
 
+    /// The accessory's name when `accessory.title` is unset.
+    static let defaultAccessoryTitle = "Account"
     /// Avatar diameter, in points.
     private static let accessorySide: CGFloat = 50
     /// Gap between the avatar's trailing edge and the safe-area edge.
@@ -180,6 +183,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     private func refreshVisibility() {
         tabBar.isHidden = barHidden || docked
         dockedBar.isHidden = barHidden || !docked
+        accessoryButton?.isHidden = barHidden
         (view as? PassthroughView)?.interactiveView = barView
         view.setNeedsLayout()
     }
@@ -224,13 +228,15 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
     private var accessoryGapOverride: CGFloat?
 
     func setAccessory(
-        id: String?, image: UIImage?, sfSymbol: String?, size: CGFloat? = nil, gap: CGFloat? = nil
+        id: String?, image: UIImage?, sfSymbol: String?, title: String? = nil,
+        size: CGFloat? = nil, gap: CGFloat? = nil
     ) {
         accessorySizeOverride = size
         accessoryGapOverride = gap
         accessoryId = id
         accessoryImage = image
         accessorySymbol = sfSymbol
+        accessoryTitle = title ?? Self.defaultAccessoryTitle
         // Tear down any existing floating (glass-era) button + bar shrink.
         trailingToAccessory?.isActive = false
         trailingToAccessory = nil
@@ -285,6 +291,7 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
                 for: .normal)
             button.tintColor = .label
         }
+        button.accessibilityLabel = accessoryTitle
         button.addAction(UIAction { [weak self] _ in self?.onSelect?(id) }, for: .touchUpInside)
         view.addSubview(button)
         let guide = view.safeAreaLayoutGuide
@@ -317,7 +324,8 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
         trailingToAccessory = shrink
         accessoryButton = button
         (view as? PassthroughView)?.accessory = button
-        view.setNeedsLayout()
+        // Hidden with hideTabBar and then reconfigured: the new button stays hidden too.
+        refreshVisibility()
     }
 
     override func viewDidLayoutSubviews() {
@@ -377,13 +385,14 @@ final class TabBarOverlayController: UIViewController, UITabBarDelegate {
             barItem.badgeValue = item.badge
             return barItem
         }
-        // Classic bar (iOS < 26): fold the account in as a trailing tab. Use a
-        // line glyph (not the filled avatar photo) so it matches the other
-        // system-icon tabs instead of reading as a heavy circle, and the system
-        // tints it with the bar accent like the rest.
+        // Classic bar (iOS < 26) and docked bar: fold the accessory in as a trailing
+        // tab. Its image wins over the symbol and is clipped to a circle, like the
+        // floating button; with neither, a line glyph that matches the other tabs.
         if foldsAccessory, let accId = accessoryId {
-            let image = UIImage(systemName: accessorySymbol ?? "person.crop.circle")
-            barItems.append(UITabBarItem(title: "Account", image: image, tag: barItems.count))
+            let image =
+                accessoryImage.map { ImageUtil.icon($0, side: Self.imageSide, circular: true) }
+                ?? UIImage(systemName: accessorySymbol ?? "person.crop.circle")
+            barItems.append(UITabBarItem(title: accessoryTitle, image: image, tag: barItems.count))
             ids.append(accId)
         }
         dockedBar.setItems(

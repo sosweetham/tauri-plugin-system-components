@@ -62,6 +62,14 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
     private var values: [String: String] = [:]
     private static let iso = ISO8601DateFormatter()
 
+    /// Parses ISO-8601 with or without fractional seconds. `Date.toISOString()` always
+    /// writes them, and `ISO8601DateFormatter` accepts only the form it is set up for.
+    static func parseDate(_ string: String) -> Date? {
+        iso.date(
+            from: string.replacingOccurrences(
+                of: #"\.\d+"#, with: "", options: .regularExpression))
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
@@ -98,6 +106,22 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
         ])
 
         seedValues(rows)
+    }
+
+    private var laidOutWidth: CGFloat = 0
+
+    /// Rotation or a window resize: `select` buttons are sized from the table's width.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard table.bounds.width != laidOutWidth else { return }
+        laidOutWidth = table.bounds.width
+        for cell in table.visibleCells {
+            guard let button = cell.accessoryView as? UIButton,
+                let index = table.indexPath(for: cell)?.row, index < rows.count,
+                rows[index].kind == .select
+            else { continue }
+            refreshSelect(button, rows[index])
+        }
     }
 
     /// Seed field values from rows' initial state — only for keys not already
@@ -255,7 +279,7 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
             let picker = UIDatePicker()
             picker.datePickerMode = .dateAndTime
             if #available(iOS 14.0, *) { picker.preferredDatePickerStyle = .compact }
-            if let v = values[row.id], let d = Self.iso.date(from: v) {
+            if let v = values[row.id], let d = Self.parseDate(v) {
                 picker.date = d
             } else {
                 values[row.id] = Self.iso.string(from: picker.date)
@@ -272,21 +296,8 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
         case .select:
             cell.contentConfiguration = config
             let button = UIButton(type: .system)
-            let current = values[row.id]
-            button.setTitle(
-                row.options.first { $0.value == current }?.label ?? (row.placeholder ?? "Select"),
-                for: .normal)
-            let id = row.id
-            button.menu = UIMenu(
-                children: row.options.map { opt in
-                    UIAction(title: opt.label, state: opt.value == current ? .on : .off) {
-                        [weak self, weak button] _ in
-                        self?.values[id] = opt.value
-                        self?.onField?(id, opt.value)
-                        button?.setTitle(opt.label, for: .normal)
-                    }
-                })
             button.showsMenuAsPrimaryAction = true
+            refreshSelect(button, row)
             cell.accessoryView = button
         }
         return cell
@@ -298,16 +309,45 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
         if row.kind == .action { onSelect?(row.id) }
     }
 
+    /// Title, menu checkmark and size of a `select` row's button, for the current value.
+    private func refreshSelect(_ button: UIButton, _ row: SheetRow) {
+        let current = values[row.id]
+        button.setTitle(
+            row.options.first { $0.value == current }?.label ?? (row.placeholder ?? "Select"),
+            for: .normal)
+        button.menu = UIMenu(
+            children: row.options.map { opt in
+                UIAction(title: opt.label, state: opt.value == current ? .on : .off) {
+                    [weak self, weak button] _ in
+                    guard let self else { return }
+                    self.values[row.id] = opt.value
+                    self.onField?(row.id, opt.value)
+                    if let button { self.refreshSelect(button, row) }
+                }
+            })
+        // An accessory view is laid out at its own frame, so it needs a size, and a
+        // new one when the title changes. A long label leaves half the row to the caption.
+        button.sizeToFit()
+        if table.bounds.width > 0 {
+            button.frame.size.width = min(button.frame.width, table.bounds.width / 2)
+        }
+        button.superview?.setNeedsLayout()
+    }
+
     private func makeBadge(_ text: String) -> UIView {
         let label = PaddedLabel()
         label.text = text
         label.font = .systemFont(ofSize: 12, weight: .semibold)
         label.textColor = .white
+        label.textAlignment = .center
         label.backgroundColor = tint ?? .systemBlue
         label.layer.cornerRadius = 10
         label.clipsToBounds = true
         label.sizeToFit()
-        return label
+        // A cell lines a bare label up with its text; inside a plain view the pill is centred.
+        let pill = UIView(frame: label.bounds)
+        pill.addSubview(label)
+        return pill
     }
 
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
@@ -319,7 +359,7 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
 private final class PaddedLabel: UILabel {
     override var intrinsicContentSize: CGSize {
         let s = super.intrinsicContentSize
-        return CGSize(width: s.width + 14, height: 20)
+        return CGSize(width: max(20, s.width + 14), height: 20)
     }
     override func sizeThatFits(_ size: CGSize) -> CGSize { intrinsicContentSize }
 }

@@ -35,6 +35,10 @@ pub struct AccessoryItem {
     pub sf_symbol: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// Label where the accessory rides in the bar as its last item, and its
+    /// screen-reader name where it is a round button. Default "Account".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// Diameter of the button, CSS px. Default: the bar's height.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<f64>,
@@ -186,7 +190,8 @@ pub struct SheetRow {
     /// Back-compat: same as `kind: "header"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header: Option<bool>,
-    /// Initial value: `textfield` text / `datetime` ISO-8601 / `select` value.
+    /// Initial value: `textfield` text / `datetime` ISO-8601 with a time zone,
+    /// such as JavaScript's `date.toISOString()` / `select` value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
     /// Initial `toggle` state.
@@ -568,9 +573,11 @@ pub struct ComponentEventPayload {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlassSupport {
-    /// `true` when the real `NSGlassEffectView` (macOS 26+) is available.
+    /// `true` when real Liquid Glass is available: iOS 26+ (built with
+    /// Xcode 26+) or macOS 26+.
     pub supported: bool,
-    /// `true` when `set_window_glass` would use the `NSVisualEffectView`
-    /// blur fallback instead of real glass.
+    /// `true` when iOS or macOS would draw a blur instead: an older system, or
+    /// an iOS app built with an older Xcode. Both are `false` on Android,
+    /// Windows and Linux.
     pub fallback: bool,
 }

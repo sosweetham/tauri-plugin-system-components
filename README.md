@@ -2,6 +2,24 @@
 
 Native **system UI components** for [Tauri 2](https://tauri.app) apps — real UIKit/AppKit/Jetpack Compose controls over the webview, including Apple's Liquid Glass material on iOS 26 / macOS 26:
 
+<table>
+  <tr>
+    <th>Overview, iOS</th>
+    <th>Overview, Android</th>
+    <th>Components, iOS</th>
+    <th>Components, Android</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/overview-ios.webp" width="200" alt="A hiking app on iOS with a Liquid Glass tab bar floating over the page and a segmented control at the top"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/overview-android.webp" width="200" alt="The same app on Android with a Material tab bar and segmented buttons"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/components-ios.webp" width="200" alt="Native switch, slider, progress bar, avatar and button over a web page on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/components-android.webp" width="200" alt="The same controls drawn with Material 3 on Android"></td>
+  </tr>
+</table>
+
+The page behind the controls is HTML in the webview; the bars and controls are
+native. Screenshots are from iOS 27 and Android 16.
+
 - **iOS — native bottom tab bar.** A real UIKit `UITabBar` floated over the
   webview. Built with Xcode 26 against the iOS 26 SDK, it adopts Liquid Glass
   automatically and **refracts the live web content rendered behind it** —
@@ -243,13 +261,30 @@ becomes its last item. iOS builds it from UIKit controls, because a standalone
 await configureTabBar({ items, selectedId: 'home', style: 'docked' });
 ```
 
+<table>
+  <tr>
+    <th>Floating, iOS</th>
+    <th>Floating, Android</th>
+    <th>Docked, iOS</th>
+    <th>Docked, Android</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-ios.webp" width="200" alt="Floating capsule tab bar on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-android.webp" width="200" alt="Floating capsule tab bar on Android"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/docked-ios.webp" width="200" alt="Solid full-width tab bar on the bottom edge on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/docked-android.webp" width="200" alt="Solid full-width tab bar on the bottom edge on Android"></td>
+  </tr>
+</table>
+
 Both overlay styles take `padding` (CSS px; unset values keep the default),
 `itemPositioning` (`'fill' | 'centered' | 'automatic'`, default `automatic`:
 fill on phones, centred on wide windows), `height` (the row of items; default
 docked 50 on iOS / 80 on Android, floating 64 on Android; the iOS floating
 capsule is the system tab bar and keeps its own), `itemWidth` (centred items,
 default 88) and `itemSpacing` (default 0). The accessory takes `size` (default
-the bar's height) and `gap` (default 14).
+the bar's height), `gap` (default 14) and `title` (default `"Account"`): its
+label where it rides in the bar as the last item, and its screen-reader name
+where it is a round button.
 
 - **docked**: `top` / `bottom` add space above / below the row of items
   inside the solid bar, `horizontal` insets the row from the sides. Default 0.
@@ -268,6 +303,17 @@ await configureTabBar({
 `presentSheet` renders `rows` natively (Liquid Glass on iOS, Material on
 Android). Presentation options, on Android and iOS 15+ (iOS 14 shows a plain
 modal that ignores them, apart from `dismissible`):
+
+<table>
+  <tr>
+    <th>iOS</th>
+    <th>Android</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/sheet-half-ios.webp" width="240" alt="Half-height native sheet on iOS with a header, text field, toggle, date picker and action rows"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/sheet-half-android.webp" width="240" alt="The same half-height sheet on Android"></td>
+  </tr>
+</table>
 
 | Option | Default | |
 |---|---|---|
@@ -293,6 +339,17 @@ or back to the system setting: the tab bar, components, sheets and status-bar
 icons on iOS and Android, and Tauri's app theme on desktop. Your page's own
 colours stay yours to switch. On iOS the webview's `prefers-color-scheme`
 follows the forced appearance; on Android it keeps following the system.
+
+<table>
+  <tr>
+    <th>Dark, iOS</th>
+    <th>Dark, Android</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-dark-ios.webp" width="240" alt="Dark tab bar over a dark page on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-dark-android.webp" width="240" alt="Dark tab bar over a dark page on Android"></td>
+  </tr>
+</table>
 
 ### Safe areas
 
@@ -324,6 +381,28 @@ unchanged. Use `layout: 'adaptive'` to let `UITabBarController` and
 iPhones, and the system vertical rail alongside the status area on Duo. Placement
 follows UIKit traits, rotation, and display changes; no device-model checks,
 forced size classes, or hidden tab titles are used.
+
+<table>
+  <tr>
+    <th>iPhone</th>
+    <th>Android phone</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-ios.webp" width="240" alt="Tab bar with native back and menu buttons at the top on an iPhone"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-android.webp" width="240" alt="Material navigation bar with back and menu buttons on an Android phone"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>iPad</th>
+    <th>Android tablet</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-wide-ios.webp" width="360" alt="Tab bar at the top of the screen on an iPad"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-wide-android.webp" width="360" alt="Navigation rail on the left edge on an Android tablet"></td>
+  </tr>
+</table>
 
 ```ts
 import {

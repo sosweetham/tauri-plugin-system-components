@@ -117,6 +117,8 @@ internal class TabBarController(
         val id: String,
         val sfSymbol: String?,
         val image: String?,
+        /** Label when docked, accessible name when floating. */
+        val title: String,
         /** Diameter / gap from the bar in dp; null = default. */
         val size: Float? = null,
         val gap: Float? = null,
@@ -227,7 +229,10 @@ internal class TabBarController(
         accessory =
             if (newMode == Mode.OVERLAY) {
                 args.accessory?.let {
-                    AccessoryEntry(it.id, it.sfSymbol, it.image, finiteDp(it.size), finiteDp(it.gap))
+                    AccessoryEntry(
+                        it.id, it.sfSymbol, it.image, it.title ?: ACCESSORY_TITLE,
+                        finiteDp(it.size), finiteDp(it.gap),
+                    )
                 }
             } else {
                 null
@@ -526,7 +531,7 @@ internal class TabBarController(
             } else {
                 tabs + TabEntry(
                     id = acc.id,
-                    title = "Account",
+                    title = acc.title,
                     sfSymbol = acc.sfSymbol ?: "person.crop.circle",
                     image = acc.image,
                     circular = true,
@@ -677,7 +682,7 @@ internal class TabBarController(
                 .size((acc.size ?: barHeight ?: OVERLAY_BAR_HEIGHT).dp)
                 .then(surface)
                 .clickable(role = Role.Button) { emitter.tabSelected(acc.id) }
-                .semantics { contentDescription = "Account" },
+                .semantics { contentDescription = acc.title },
             contentAlignment = Alignment.Center,
         ) {
             if (bitmap != null) {
@@ -1040,6 +1045,9 @@ internal class TabBarController(
         const val CENTERED_ITEM_WIDTH = 88f
         /** Gap between the floating bar and the accessory button. */
         const val ACCESSORY_GAP = 14f
+
+        /** The accessory's name when `accessory.title` is unset. */
+        const val ACCESSORY_TITLE = "Account"
         /** Material 3 NavigationBar height (excluding the system nav-bar inset). */
         const val ADAPTIVE_BAR_HEIGHT = 80.0
         /** Compact / expanded breakpoint (window width, dp). */

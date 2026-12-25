@@ -15,6 +15,7 @@ exclude = [
   "/examples",
   "/dist-js",
   "/guest-js",
+  "/media",
   "/node_modules",
   "/.tauri",
   "/ios/.build",
