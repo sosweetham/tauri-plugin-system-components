@@ -52,6 +52,36 @@ final class SheetAndAccessoryTests: XCTestCase {
         XCTAssertEqual(actions.map(\.state), [.on, .off])
     }
 
+    @MainActor func testPickingAnOptionUpdatesTheRowAndReportsIt() throws {
+        guard #available(iOS 16.0, *) else { throw XCTSkip("performWithSender needs iOS 16") }
+        let sheet = SheetController()
+        sheet.rows = [
+            row(
+                "units", .select, value: "km",
+                options: [
+                    SheetOption(value: "km", label: "km"),
+                    SheetOption(value: "mi", label: "Miles, not kilometres"),
+                ]),
+            row("save", .submit),
+        ]
+        var fields: [[String]] = []
+        var submitted: [String: String] = [:]
+        sheet.onField = { fields.append([$0, $1]) }
+        sheet.onSubmit = { submitted = $1 }
+        let window = show(sheet)
+        defer { window.isHidden = true }
+        let button = try XCTUnwrap(try cell(sheet, 0).accessoryView as? UIButton)
+        let before = button.frame.width
+        try XCTUnwrap(button.menu?.children.last as? UIAction).performWithSender(nil, target: nil)
+        XCTAssertEqual(fields, [["units", "mi"]])
+        XCTAssertEqual(button.title(for: .normal), "Miles, not kilometres")
+        XCTAssertGreaterThan(button.frame.width, before)
+        XCTAssertEqual((button.menu?.children as? [UIAction])?.map(\.state), [.off, .on])
+        let save = try XCTUnwrap(views(UIButton.self, in: try cell(sheet, 1).contentView).first)
+        save.sendActions(for: .touchUpInside)
+        XCTAssertEqual(submitted["units"], "mi")
+    }
+
     @MainActor func testSelectRowLeavesRoomForTheCaption() throws {
         let sheet = SheetController()
         sheet.rows = [
@@ -65,7 +95,7 @@ final class SheetAndAccessoryTests: XCTestCase {
         XCTAssertLessThanOrEqual(button.frame.width, 195)
 
         // Rotated: the same button follows the new width, both ways.
-        for size in [CGSize(width: 844, height: 390), CGSize(width: 390, height: 844)] {
+        for size in [CGSize(width: 844, height: 390), CGSize(width: 280, height: 844)] {
             window.frame.size = size
             sheet.view.frame.size = size
             sheet.view.layoutIfNeeded()

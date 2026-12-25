@@ -328,7 +328,9 @@ final class SheetController: UIViewController, UITableViewDataSource, UITableVie
         // An accessory view is laid out at its own frame, so it needs a size, and a
         // new one when the title changes. A long label leaves half the row to the caption.
         button.sizeToFit()
-        button.frame.size.width = min(button.frame.width, max(table.bounds.width, 320) / 2)
+        if table.bounds.width > 0 {
+            button.frame.size.width = min(button.frame.width, table.bounds.width / 2)
+        }
         button.superview?.setNeedsLayout()
     }
 
