@@ -473,11 +473,19 @@ internal class SheetController(
             return fmt.format(d)
         }
 
+        /**
+         * ISO-8601 with or without fractional seconds (dropped: the picker works in
+         * minutes), and `Z` or an offset: `+05:30`, `+0530` or `+05`, as iOS accepts.
+         */
         private fun parseIso(s: String): Date? =
             try {
-                val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
-                fmt.timeZone = TimeZone.getTimeZone("UTC")
-                fmt.parse(s)
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+                    .parse(
+                        s.replace(Regex("\\.\\d+"), "")
+                            .replace(Regex("(T.*[+-]\\d{2}):?(\\d{2})?$")) {
+                                "${it.groupValues[1]}:${it.groupValues[2].ifEmpty { "00" }}"
+                            },
+                    )
             } catch (e: Exception) {
                 null
             }

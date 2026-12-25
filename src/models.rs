@@ -186,7 +186,8 @@ pub struct SheetRow {
     /// Back-compat: same as `kind: "header"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header: Option<bool>,
-    /// Initial value: `textfield` text / `datetime` ISO-8601 / `select` value.
+    /// Initial value: `textfield` text / `datetime` ISO-8601 with a time zone,
+    /// such as JavaScript's `date.toISOString()` / `select` value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
     /// Initial `toggle` state.

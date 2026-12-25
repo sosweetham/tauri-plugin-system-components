@@ -562,7 +562,8 @@ export interface SheetRow {
   destructive?: boolean;
   /** Back-compat shorthand for `kind: 'header'`. */
   header?: boolean;
-  /** Initial value: `textfield` text / `datetime` ISO-8601 / `select` value. */
+  /** Initial value: `textfield` text / `datetime` ISO-8601 with a time zone,
+   * such as `date.toISOString()` / `select` value. */
   value?: string;
   /** Initial `toggle` state. */
   on?: boolean;
