@@ -387,12 +387,11 @@ export interface WindowGlassOptions {
 }
 
 export interface GlassSupport {
-  /** `true` when the real `NSGlassEffectView` (macOS 26+) is available. */
+  /** `true` when real Liquid Glass is available: iOS 26+ (app built with
+   * Xcode 26+) or macOS 26+. */
   supported: boolean;
-  /**
-   * `true` when `setWindowGlass` would use the `NSVisualEffectView` blur
-   * fallback instead of real glass.
-   */
+  /** `true` when iOS or macOS would draw a blur instead: an older system, or
+   * an iOS app built with an older Xcode. */
   fallback: boolean;
 }
 
@@ -789,9 +788,9 @@ export async function onComponentEvent(
 }
 
 /**
- * Reports whether the real `NSGlassEffectView` (macOS 26+) is available,
- * or whether {@link setWindowGlass} would fall back to a blur. Resolves
- * `{ supported: false, fallback: false }` on iOS/Android/Windows/Linux.
+ * Reports whether real Liquid Glass is available (iOS 26+ in an app built with
+ * Xcode 26+, macOS 26+), or whether glass falls back to a blur. Resolves
+ * `{ supported: false, fallback: false }` on Android/Windows/Linux.
  */
 export async function isGlassSupported(): Promise<GlassSupport> {
   return await invoke('plugin:system-components|is_glass_supported');

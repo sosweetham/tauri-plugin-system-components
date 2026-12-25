@@ -569,9 +569,11 @@ pub struct ComponentEventPayload {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlassSupport {
-    /// `true` when the real `NSGlassEffectView` (macOS 26+) is available.
+    /// `true` when real Liquid Glass is available: iOS 26+ (built with
+    /// Xcode 26+) or macOS 26+.
     pub supported: bool,
-    /// `true` when `set_window_glass` would use the `NSVisualEffectView`
-    /// blur fallback instead of real glass.
+    /// `true` when iOS or macOS would draw a blur instead: an older system, or
+    /// an iOS app built with an older Xcode. Both are `false` on Android,
+    /// Windows and Linux.
     pub fallback: bool,
 }
