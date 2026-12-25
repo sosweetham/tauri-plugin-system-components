@@ -32,6 +32,12 @@ export interface TabBarAccessory {
   id: string;
   sfSymbol?: string;
   image?: string;
+  /**
+   * Label where the accessory rides in the bar as its last item (docked, and
+   * any bar on iOS before 26), and its screen-reader name where it is a round
+   * button. Default `"Account"`.
+   */
+  title?: string;
   /** Diameter of the button, CSS px. Default: the bar's height. */
   size?: number;
   /** Gap between the bar and the button, CSS px. Default 14. */

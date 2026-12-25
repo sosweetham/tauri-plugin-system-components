@@ -73,6 +73,8 @@ internal class AccessoryArgs {
     lateinit var id: String
     var sfSymbol: String? = null
     var image: String? = null
+    /** Label when docked, accessible name when floating; null = "Account". */
+    var title: String? = null
     /** Diameter, CSS px; null = the bar's height. */
     var size: Double? = null
     /** Gap from the bar, CSS px; null = 14. */

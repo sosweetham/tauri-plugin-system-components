@@ -35,6 +35,10 @@ pub struct AccessoryItem {
     pub sf_symbol: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// Label where the accessory rides in the bar as its last item, and its
+    /// screen-reader name where it is a round button. Default "Account".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// Diameter of the button, CSS px. Default: the bar's height.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<f64>,

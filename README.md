@@ -249,7 +249,9 @@ fill on phones, centred on wide windows), `height` (the row of items; default
 docked 50 on iOS / 80 on Android, floating 64 on Android; the iOS floating
 capsule is the system tab bar and keeps its own), `itemWidth` (centred items,
 default 88) and `itemSpacing` (default 0). The accessory takes `size` (default
-the bar's height) and `gap` (default 14).
+the bar's height), `gap` (default 14) and `title` (default `"Account"`): its
+label where it rides in the bar as the last item, and its screen-reader name
+where it is a round button.
 
 - **docked**: `top` / `bottom` add space above / below the row of items
   inside the solid bar, `horizontal` insets the row from the sides. Default 0.
