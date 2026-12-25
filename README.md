@@ -4,16 +4,16 @@ Native **system UI components** for [Tauri 2](https://tauri.app) apps — real U
 
 <table>
   <tr>
-    <th>iOS</th>
-    <th>Android</th>
-    <th>iOS</th>
-    <th>Android</th>
+    <th>Overview, iOS</th>
+    <th>Overview, Android</th>
+    <th>Components, iOS</th>
+    <th>Components, Android</th>
   </tr>
   <tr>
-    <td><img src="media/overview-ios.webp" width="200" alt="A hiking app on iOS with a Liquid Glass tab bar floating over the page and a segmented control at the top"></td>
-    <td><img src="media/overview-android.webp" width="200" alt="The same app on Android with a Material tab bar and segmented buttons"></td>
-    <td><img src="media/components-ios.webp" width="200" alt="Native switch, slider, progress bar, avatar and button over a web page on iOS"></td>
-    <td><img src="media/components-android.webp" width="200" alt="The same controls drawn with Material 3 on Android"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/overview-ios.webp" width="200" alt="A hiking app on iOS with a Liquid Glass tab bar floating over the page and a segmented control at the top"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/overview-android.webp" width="200" alt="The same app on Android with a Material tab bar and segmented buttons"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/components-ios.webp" width="200" alt="Native switch, slider, progress bar, avatar and button over a web page on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/components-android.webp" width="200" alt="The same controls drawn with Material 3 on Android"></td>
   </tr>
 </table>
 
@@ -269,10 +269,10 @@ await configureTabBar({ items, selectedId: 'home', style: 'docked' });
     <th>Docked, Android</th>
   </tr>
   <tr>
-    <td><img src="media/floating-ios.webp" width="200" alt="Floating capsule tab bar on iOS"></td>
-    <td><img src="media/floating-android.webp" width="200" alt="Floating capsule tab bar on Android"></td>
-    <td><img src="media/docked-ios.webp" width="200" alt="Solid full-width tab bar on the bottom edge on iOS"></td>
-    <td><img src="media/docked-android.webp" width="200" alt="Solid full-width tab bar on the bottom edge on Android"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-ios.webp" width="200" alt="Floating capsule tab bar on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-android.webp" width="200" alt="Floating capsule tab bar on Android"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/docked-ios.webp" width="200" alt="Solid full-width tab bar on the bottom edge on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/docked-android.webp" width="200" alt="Solid full-width tab bar on the bottom edge on Android"></td>
   </tr>
 </table>
 
@@ -310,8 +310,8 @@ modal that ignores them, apart from `dismissible`):
     <th>Android</th>
   </tr>
   <tr>
-    <td><img src="media/sheet-half-ios.webp" width="240" alt="Half-height native sheet on iOS with a header, text field, toggle, date picker and action rows"></td>
-    <td><img src="media/sheet-half-android.webp" width="240" alt="The same half-height sheet on Android"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/sheet-half-ios.webp" width="240" alt="Half-height native sheet on iOS with a header, text field, toggle, date picker and action rows"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/sheet-half-android.webp" width="240" alt="The same half-height sheet on Android"></td>
   </tr>
 </table>
 
@@ -346,8 +346,8 @@ follows the forced appearance; on Android it keeps following the system.
     <th>Dark, Android</th>
   </tr>
   <tr>
-    <td><img src="media/floating-dark-ios.webp" width="240" alt="Dark tab bar over a dark page on iOS"></td>
-    <td><img src="media/floating-dark-android.webp" width="240" alt="Dark tab bar over a dark page on Android"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-dark-ios.webp" width="240" alt="Dark tab bar over a dark page on iOS"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/floating-dark-android.webp" width="240" alt="Dark tab bar over a dark page on Android"></td>
   </tr>
 </table>
 
@@ -388,8 +388,8 @@ forced size classes, or hidden tab titles are used.
     <th>Android phone</th>
   </tr>
   <tr>
-    <td><img src="media/adaptive-ios.webp" width="240" alt="Tab bar with native back and menu buttons at the top on an iPhone"></td>
-    <td><img src="media/adaptive-android.webp" width="240" alt="Material navigation bar with back and menu buttons on an Android phone"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-ios.webp" width="240" alt="Tab bar with native back and menu buttons at the top on an iPhone"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-android.webp" width="240" alt="Material navigation bar with back and menu buttons on an Android phone"></td>
   </tr>
 </table>
 
@@ -399,8 +399,8 @@ forced size classes, or hidden tab titles are used.
     <th>Android tablet</th>
   </tr>
   <tr>
-    <td><img src="media/adaptive-wide-ios.webp" width="360" alt="Tab bar at the top of the screen on an iPad"></td>
-    <td><img src="media/adaptive-wide-android.webp" width="360" alt="Navigation rail on the left edge on an Android tablet"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-wide-ios.webp" width="360" alt="Tab bar at the top of the screen on an iPad"></td>
+    <td><img src="https://raw.githubusercontent.com/sosweetham/tauri-plugin-system-components/main/media/adaptive-wide-android.webp" width="360" alt="Navigation rail on the left edge on an Android tablet"></td>
   </tr>
 </table>
 
