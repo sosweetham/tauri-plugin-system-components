@@ -1,5 +1,7 @@
 # tauri-plugin-system-components
 
+**[Documentation](https://www.kodski.com/docs/system-components)**: install, guides with screenshots, and the API, page by page.
+
 Native **system UI components** for [Tauri 2](https://tauri.app) apps — real UIKit/AppKit/Jetpack Compose controls over the webview, including Apple's Liquid Glass material on iOS 26 / macOS 26:
 
 <table>
